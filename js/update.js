@@ -7,7 +7,7 @@ import * as words from './words.js'
 import { el, grow, jar, jarList, notes, reasons, inBox, recheck, reveal, mainButton, after } from './ui.js'
 
 const MOST = 5, TIMES = 5
-const EXAMPLE = { pkg: 'lodash', from: '4.16.6', to: '4.17.0', codes: ["m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1"] }
+export const EXAMPLE = { pkg: 'lodash', from: '4.16.6', to: '4.17.0', codes: ["m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1"] }
 const $ = id => document.getElementById(id)
 const form = $('updateForm'), pkg = $('updatePkg'), from = $('updateFrom'), to = $('updateTo'), list = $('updateLines'), add = $('updateAdd')
 const say = $('updateSay'), body = $('updateBody'), key = $('updateKey'), need = $('updateNeed')

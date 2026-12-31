@@ -4,6 +4,7 @@ import * as update from './update.js'
 import * as project from './project.js'
 import { readLink } from './link.js'
 import { LINK } from './words.js'
+import { showSamples } from './sample.js'
 
 const PAGES = { life, update, project }
 const SECTIONS = Object.keys(PAGES)
@@ -17,6 +18,7 @@ function open(focus) {
   for (const a of document.querySelectorAll('nav a')) a.dataset.see === see ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   for (const banner of document.querySelectorAll('.banner')) banner.hidden = true
   PAGES[see].shown?.()
+  document.getElementById(`${see}Sample`).hidden = Boolean(link)
   if (link) {
     if (!link.problem) PAGES[see].fromLink(link)
     const banner = document.querySelector(`#${see} .banner`)
@@ -30,3 +32,4 @@ addEventListener('submit', e => { const banner = e.target.closest('section').que
 
 addEventListener('hashchange', () => open(true))
 open(false)
+showSamples()

@@ -24,7 +24,7 @@ export default async function ({ browser, check }) {
     await page.waitForTimeout(500)
     assert.equal(await text(page, '#life .banner'), SHARED)
     assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeLine'), await page.inputValue('#lifeReleases')], ['jar', code, '1'])
-    assert.equal(await page.locator('main img').count(), 0)
+    assert.equal(await page.locator('main img:not([src="img/beetle.webp"])').count(), 0)
     assert.deepEqual(net.outside(), [])
     await page.goto(HOME + write({ see: 'update', pkg: 'jar', from: '1.0.0', to: '', codes: ['m()', code] }))
     await page.waitForTimeout(500)

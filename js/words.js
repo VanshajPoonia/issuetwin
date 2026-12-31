@@ -270,6 +270,14 @@ export function issueText({ headline, lines = [], parts = [], facts, notes, code
   ].filter(Boolean).join('\n\n')
 }
 
+// What the right side shows before the first run. The states come from our checked file.
+export const SAMPLE = {
+  life: 'For example, one lodash bug',
+  update: (from, to) => `For example, lodash ${from} to ${to}`,
+  project: n => `The ${n} bugs we know`,
+  seen: (bad, ran) => `Seen in ${bad} of the ${ran} releases that could run`
+}
+
 const CANNOT_READ = 'We can read package.json, package-lock.json, yarn.lock and pnpm-lock.yaml.'
 export const PROJECT = {
   states: {
