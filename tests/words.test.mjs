@@ -99,3 +99,30 @@ test('the other sentences', () => {
   assert.equal(words.jarText({ v: '1.0.0', state: 'ok', deprecated: true }), '1.0.0, healthy, deprecated')
   for (const text of Object.values(words.ERROR)) plain(text('x'), 'errors')
 })
+
+const outs = (list, major = 1) => ({ major, rows: list.map((out, i) => ({ v: `${major}.${i}.0`, date: `2016-0${i + 1}-15T00:00:00Z`, out, state: out === null ? 'none' : 'ran' })) })
+const changed = (list, options = {}) => words.changeWords({ groups: [outs(list)], left: 0, seconds: '1.0', ...options })
+
+test('where it changed', () => {
+  assert.equal(changed(['a', 'b', 'a', 'b']).headline, 'The answer changed 3 times.')
+  assert.equal(changed(['a', 'b']).headline, 'The answer changed once.')
+  assert.equal(changed(['a', null, 'a']).headline, 'Same answer in every release that could run.')
+  assert.equal(changed(['Stopped: x', 'Stopped: x']).headline, 'Your code stops with the same error in every release.')
+  assert.equal(changed([null]).headline, "This line could not run in any release. So we don't know.")
+  const found = changed(['a', 'a', null, 'b', 'a'])
+  assert.deepEqual(found.parts[0].map(p => [p.title, p.between]), [['A. 1.0.0 to 1.1.0, 2 releases', ''], ['B. 1.3.0, 1 release', 'Changed somewhere between 1.1.0 and 1.3.0.'], ['A. 1.4.0, 1 release', '']])
+  assert.deepEqual(found.letters, ['A', 'A', '', 'B', 'A'])
+  assert.deepEqual(found.facts, ['5 releases of 1.x checked in 1.0 seconds. 1 could not run.'])
+  assert.deepEqual(changed(['a'], { left: 2 }).notes, ['2 test releases were left out.'])
+  assert.deepEqual([words.letter(0), words.letter(25), words.letter(26)], ['A', 'Z', '27'])
+})
+
+test('where it changed, across majors', () => {
+  const all = groups => words.changeWords({ groups, left: 0, seconds: '1.0' })
+  const two = all([outs(['a', 'b'], 1), outs(['b', 'b'], 2)])
+  assert.equal(two.headline, 'The answer changed once.')
+  assert.deepEqual(two.lines, ['1.x: The answer changed once.', '2.x: Same answer in every release that could run.'])
+  assert.deepEqual(two.letters, ['A', 'B', 'B', 'B'])
+  assert.equal(all([outs(['a'], 1), outs(['b'], 2)]).headline, 'Same answer inside each major version.')
+  assert.equal(all([outs(['a'], 1), outs(['a'], 2)]).headline, 'Same answer in every release that could run.')
+})

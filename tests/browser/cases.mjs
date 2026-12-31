@@ -116,6 +116,24 @@ export default async function ({ browser, check }) {
     return `${seconds.toFixed(1)} s`
   })
 
+  await check('1b: a letter for each answer, and a note when the answer changes by itself', async () => {
+    const { context, page, net } = await setup({ jar: meta(list(4)) }, (pkg, v) => gives(n(v) === 2 ? "'two'" : "'same'"))
+    await page.check('input[value="changes"]')
+    const press = async code => {
+      await page.fill('#lifeCode', code)
+      await page.click('#lifeGo')
+      await settled(page)
+      return (await page.locator('#lifeBody .notes li').allTextContents()).join(' ')
+    }
+    await page.fill('#lifePkg', 'jar')
+    assert.equal(await press('m()'), '')
+    assert.equal(await text(page, '#lifeSay'), 'The answer changed 2 times.')
+    assert.deepEqual(await page.locator('#lifeBody .jars .letter .letter').allTextContents(), ['A', 'A', 'B', 'A'])
+    assert.equal(net.releases().length, 5, 'four releases and the newest once more')
+    assert.match(await press('m() + Math.random()'), /^This code gives a different answer each time\./)
+    await context.close()
+  })
+
   await check('no frame stays after done, stop, pause or leaving', async () => {
     let mode = 'ok'
     const { context, page } = await setup({ jar: meta(list(3)) }, async () => {
@@ -141,6 +159,7 @@ export default async function ({ browser, check }) {
     await page.waitForTimeout(600)
     assert.equal(await frames(page), 1)
     await page.click('nav a[data-see="update"]')
+    await page.waitForSelector('#update h1', { state: 'visible' })
     counts.push(await frames(page))
     assert.deepEqual(counts, [0, 0, 0, 0])
     await context.close()

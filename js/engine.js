@@ -26,7 +26,7 @@ function result(kind, reply, cause, want) {
   if (why) return { state: 'none', why, out: null }
   if (kind === 'line') return judge(reply, want)
   const out = output(reply)
-  return out === null ? { ...judge(reply, 'true'), out } : { state: 'ok', why: '', out }
+  return out === null ? { ...judge(reply, 'true'), out } : { state: 'ran', why: '', out }
 }
 
 export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {

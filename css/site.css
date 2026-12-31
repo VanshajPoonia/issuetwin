@@ -58,6 +58,7 @@ progress { width: 100%; max-width: 760px; height: 10px; accent-color: var(--glas
 .none .jar { border-style: dashed; opacity: .55 }
 .none .jar::before { opacity: .5 }
 .key { font-size: 15px }
+.answers { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; align-self: stretch }
 .notes { padding-left: 20px }
 details summary { display: list-item; min-height: 44px; line-height: 44px; cursor: pointer; font-weight: 600 }
 details ul { padding-left: 20px; overflow-wrap: anywhere }

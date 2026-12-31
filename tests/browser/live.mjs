@@ -46,6 +46,29 @@ export default async function ({ browser, check }) {
     return `${said} | ${await facts(page)}`
   })
 
+  // The radios choose which examples show.
+  const answers = async (page, name) => {
+    await page.check('input[value="changes"]')
+    const headline = await example(page, name)
+    const titles = await page.locator('#lifeBody .answers strong').allTextContents()
+    return { headline, titles, outputs: await page.locator('#lifeBody .answers pre').allTextContents() }
+  }
+  const starts = titles => titles.map(t => t.split(' ')[1].replace(',', ''))
+
+  await live('1b lodash 4.x, the dot', async page => {
+    const { headline, titles, outputs } = await answers(page, 'dot')
+    assert.deepEqual(starts(titles).slice(1), ['4.17.0', '4.17.2'], titles.join(' | '))
+    assert.equal(outputs[0], outputs[2])
+    return `${headline} ${titles.join(' | ')} | ${[...new Set(outputs)].join(' then ')}`
+  })
+
+  await live('1b zod 1.x, the uuid issue', async page => {
+    const { headline, titles, outputs } = await answers(page, 'id')
+    assert.equal(new Set(outputs).size, 4, titles.join(' | '))
+    assert.deepEqual(starts(titles).slice(1), ['1.7.0', '1.8.0', '1.9.1'], titles.join(' | '))
+    return `${headline} ${titles.join(' | ')} | ${outputs.map(o => o.slice(0, 60).replace(/\n/g, ' / ')).join(' then ')}`
+  })
+
   await live('express, newest', async page => {
     await page.fill('#lifePkg', 'express')
     await page.fill('#lifeLine', "typeof m === 'function'")

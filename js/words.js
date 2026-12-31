@@ -1,5 +1,5 @@
 // Every sentence that depends on a result.
-import { life } from './story.js'
+import { life, changes } from './story.js'
 
 export const REASON = {
   noBrowser: 'no browser build',
@@ -39,7 +39,7 @@ export const refusal = ({ problem, what }) => problem === 'part'
   ? `${what} is an extra part of the package. We can only run the package itself.`
   : `This code also needs ${what}. We can run one package at a time.`
 
-const JAR = { bug: 'the bug is alive', ok: 'healthy', none: 'could not run', wait: 'not run yet' }
+const JAR = { bug: 'the bug is alive', ok: 'healthy', ran: 'it ran', none: 'could not run', wait: 'not run yet' }
 export const jarText = (row, letter) => `${row.v}, ${letter ? `answer ${letter}` : JAR[row.state]}${row.deprecated ? ', deprecated' : ''}`
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -112,4 +112,40 @@ export function lifeWords({ groups, newest, left, want, seconds }) {
     want === 'true' && rows.some(r => r.threw === 'package') && NOTE.threw
   ].filter(Boolean)
   return { headline, lines: one ? [] : stories.map(g => `${g.major}.x: ${sentence(g, newest)}`), facts, notes }
+}
+
+export const letter = i => i < 26 ? String.fromCharCode(65 + i) : String(i + 1)
+
+const times = n => n === 1 ? 'The answer changed once.' : `The answer changed ${n} times.`
+const same = out => out.split('\n').some(l => l.startsWith(STOPPED)) ? 'Your code stops with the same error in every release.' : 'Same answer in every release that could run.'
+const answered = groups => !groups.length ? CANNOT : groups.length === 1 ? same(groups[0].out) : times(groups.length - 1)
+
+// The same output has the same letter everywhere on the page. A story never crosses a major version.
+export function changeWords({ groups, left, seconds }) {
+  const rows = groups.flatMap(g => g.rows), one = groups.length === 1
+  const every = changes(rows)
+  const names = new Map(every.groups.map(g => [g.out, letter(g.letter)]))
+  const stories = groups.map(g => ({
+    ...g,
+    parts: changes(g.rows).groups.map((part, i, all) => {
+      const from = g.rows[part.from].v, to = g.rows[part.to].v
+      return {
+        ...part,
+        name: names.get(part.out),
+        title: `${names.get(part.out)}. ${from === to ? from : `${from} to ${to}`}, ${plural(part.count, 'release')}`,
+        between: i > 0 && !part.sure ? `Changed somewhere between ${g.rows[all[i - 1].to].v} and ${from}.` : ''
+      }
+    })
+  }))
+  const inside = stories.reduce((n, g) => n + Math.max(g.parts.length - 1, 0), 0)
+  const headline = one ? answered(stories[0].parts) : inside ? times(inside) : every.kinds > 1 ? 'Same answer inside each major version.' : answered(every.groups.slice(0, 1))
+  const none = rows.filter(r => r.state === 'none').length
+  return {
+    headline,
+    lines: one ? [] : stories.map(g => `${g.major}.x: ${answered(g.parts)}`),
+    parts: stories.map(g => g.parts),
+    letters: rows.map(r => r.out == null ? '' : names.get(r.out)),
+    facts: [`${checked(rows.length, one ? groups[0].major : null, seconds)}${none ? ` ${couldNot(none)}.` : ''}`],
+    notes: [groups.some(g => backwards(g.rows)) && NOTE.order, left > 0 && NOTE.left(left)].filter(Boolean)
+  }
 }
