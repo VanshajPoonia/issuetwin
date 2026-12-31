@@ -71,15 +71,15 @@ function sentence({ story, rows, major }, newest) {
   return said.join(' ')
 }
 
-// The dates of the newest life. A length is only said when its start and end can be trusted.
+// Dates of one life. With two lives that are over, one range would read as the whole story, so none is said.
 function lived({ story, rows }) {
   let start = null, end = null
   for (const e of story.events) if (e.kind === 'gone') end = e; else { start = e; end = null }
-  if (!start || story.end === 'lastSeen' || !rows[start.i].date) return null
+  if (!start || story.end === 'lastSeen' || (end && lives(story) > 1) || !rows[start.i].date) return null
   const from = rows[start.i].date
   if (!end) return `Since ${day(from)}.`
   const to = rows[end.i].date, range = `${day(from)} to ${day(to)}.`
-  const trusted = (start.sure && end.sure) || start === story.events[0]
+  const trusted = (start.sure && end.sure) || start.kind === 'first'
   return trusted && !backwards(rows) ? `${range} It lived for ${age(from, to)}.` : range
 }
 
