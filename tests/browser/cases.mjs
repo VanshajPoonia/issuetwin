@@ -16,14 +16,18 @@ export default async function ({ browser, check }) {
   }
 
   await check('a stopped run leaves nothing in the next one', async () => {
+    // The slow package answers only after Stop, however busy the machine is.
+    let answer
+    const late = new Promise(done => { answer = done })
     const { context, page, errors } = await setup({ slow: meta(list(10)), quick: meta(list(4, 2)) },
-      async (pkg, v) => { if (pkg === 'slow') await new Promise(done => setTimeout(done, 1500)); return gives(true) })
+      async pkg => { if (pkg === 'slow') await late; return gives(true) })
     await run(page, { pkg: 'slow', code: 'm()' })
     await page.waitForTimeout(600)
     await page.click('#lifeGo')
     await settled(page)
     assert.match(await text(page, '#lifeSay'), /^Stopped after 0 of 10 releases\./)
     assert.equal(await frames(page), 0)
+    answer()
     await run(page, { pkg: 'quick', code: 'm()' })
     await settled(page)
     await page.waitForTimeout(1500)
