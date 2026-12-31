@@ -15,6 +15,8 @@ export default async function ({ browser, check }) {
       release: async (pkg, v) => {
         times[v] = (times[v] ?? 0) + 1
         const got = await answer(Number(v.split('.')[2]), times[v])
+        if (got === 'missing') return { status: 404, body: '' }
+        if (got === 'busy') return { status: 429, body: '' }
         if (got === 'loop') return "export default Object.defineProperty(() => 1, 'v', { get() { for (;;) {} } })"
         return got === 'hang' ? new Promise(() => {}) : got === null ? null : gives(got)
       }
@@ -164,5 +166,55 @@ export default async function ({ browser, check }) {
     await settled(held.page, '#updateGo')
     assert.equal(await text(held.page, '#updateSay'), 'Stopped while we ran it again to be sure. So we claim nothing yet.')
     await held.context.close()
+  })
+
+  await check('a release gone or jsDelivr busy only in the second run', async () => {
+    const expected = [
+      ['missing', "We can't say. A release could not run the second time."],
+      ['busy', 'jsDelivr asked us to slow down while we ran it again to be sure. So we claim nothing yet.']
+    ]
+    for (const [second, said] of expected) {
+      const { context, page } = await setup((n, time) => time > 1 && n === 4 ? second : n >= 2)
+      await press(page, 'm.v')
+      assert.equal(await text(page, '#lifeSay'), said)
+      await noCopy(page, '#lifeBody')
+      await context.close()
+    }
+  })
+
+  await check('update: the chosen releases run 5 times more and stop at the first difference', async () => {
+    const press = async page => {
+      await page.click('nav a[data-see="update"]')
+      await page.fill('#updatePkg', 'jar')
+      await page.fill('#updateFrom', '1.0.0')
+      await page.fill('#updateLines textarea', 'm.v')
+      await page.click('#updateGo')
+      await settled(page, '#updateGo')
+      return text(page, '#updateSay')
+    }
+    const same = await setup(n => n < 2, 8)
+    assert.equal(await press(same.page), 'This update breaks your line.')
+    assert.deepEqual(['1.0.0', '1.0.2', '1.0.7'].map(v => same.times[v]), [6, 6, 6])
+    await same.context.close()
+
+    // Only the fourth time more differs.
+    const late = await setup((n, time) => n === 2 && time === 5 ? true : n < 2, 8)
+    assert.equal(await press(late.page), RANDOM)
+    assert.equal(late.times['1.0.0'], 5, 'no round after the difference')
+    await late.context.close()
+  })
+
+  await check('a value we cannot see into is not called the same', async () => {
+    const { context, page } = await setup(n => n)
+    await page.check('input[value="changes"]')
+    await page.fill('#lifePkg', 'jar')
+    await page.fill('#lifeCode', 'new (class Box { #v = m.v })()')
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), "We can't say. We can't see inside this value.")
+    assert.match(await text(page, '#lifeBody .notes'), /Print the part you want to compare\./)
+    assert.deepEqual(await page.locator('#lifeBody .jars .letter .letter').allTextContents(), [])
+    assert.equal(await page.locator('#changeKey').isVisible(), false)
+    await context.close()
   })
 }

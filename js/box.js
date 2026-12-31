@@ -4,7 +4,11 @@ const inside = async () => {
   const post = postMessage.bind(self)
   const reply = r => post({ box: 1, ...r })
   const BIG = 1e6, FLOOD = Symbol('flood')
-  let flooded = false
+  // The types whose text holds all of them. An instance of anything else may keep fields to itself.
+  const KNOWN = new Set(['Object', 'Array', 'Map', 'Set', 'Date', 'RegExp', 'Number', 'String', 'Boolean', 'ArrayBuffer', 'DataView', 'URL', 'URLSearchParams', 'DOMException',
+    'Error', 'EvalError', 'RangeError', 'ReferenceError', 'SyntaxError', 'TypeError', 'URIError', 'AggregateError', 'Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array',
+    'Uint16Array', 'Int32Array', 'Uint32Array', 'Float16Array', 'Float32Array', 'Float64Array', 'BigInt64Array', 'BigUint64Array'].map(name => self[name]?.prototype))
+  let flooded = false, unseen = false
   // Said at once, so pasted code cannot hide it.
   const flood = () => {
     if (!flooded) reply({ phase: 'flood' })
@@ -21,6 +25,11 @@ const inside = async () => {
     const made = Object.getOwnPropertyDescriptor(proto, 'constructor')?.value
     return typeof made === 'function' ? Object.getOwnPropertyDescriptor(made, 'name')?.value ?? '' : ''
   }
+  // Notes that something is there which the text does not show.
+  const hidden = text => {
+    unseen = true
+    return text
+  }
   // One value as text. Getters are not called. deep says something was left out below max levels.
   const render = (x, max) => {
     const open = new Set()
@@ -29,13 +38,18 @@ const inside = async () => {
     const key = k => typeof k === 'symbol' ? `[${String(k)}]` : /^[A-Za-z_$][\w$]*$/.test(k) ? k : quote(k)
     const walk = (x, level) => {
       if (typeof x === 'string') return say(quote(x))
-      if (typeof x === 'function') return say('a function')
+      if (typeof x === 'function') return hidden(say('a function'))
       if (typeof x !== 'object' || x === null) return say(Object.is(x, -0) ? '-0' : typeof x === 'bigint' ? `${x}n` : String(x))
       if (open.has(x)) return say('[circular]')
       try {
-        if (x instanceof Error) return say(`${x.name}: ${x.message}`)
-        if (x instanceof Date) return say(Number.isNaN(Date.prototype.getTime.call(x)) ? 'Invalid Date' : `Date ${Date.prototype.toISOString.call(x)}`)
-        if (x instanceof RegExp) return say(RegExp.prototype.toString.call(x))
+        const proto = Object.getPrototypeOf(x)
+        if (proto !== null && !KNOWN.has(proto)) unseen = true
+        // A date or an address with fields of its own shows only its text.
+        const only = (text, own = 0) => Reflect.ownKeys(x).length > own ? hidden(say(text)) : say(text)
+        if (x instanceof Date) return only(Number.isNaN(Date.prototype.getTime.call(x)) ? 'Invalid Date' : `Date ${Date.prototype.toISOString.call(x)}`)
+        if (x instanceof RegExp) return only(RegExp.prototype.toString.call(x), 1)
+        if (x instanceof URL) return only(`URL ${URL.prototype.toString.call(x)}`)
+        if (x instanceof URLSearchParams) return only(`URLSearchParams ${URLSearchParams.prototype.toString.call(x)}`)
         for (const Box of [Number, String, Boolean]) if (x instanceof Box) return `[${Box.name}: ${walk(Box.prototype.valueOf.call(x), level)}]`
         if (level > max) {
           deep = true
@@ -47,15 +61,24 @@ const inside = async () => {
         return out
       } catch (e) {
         if (e === FLOOD) throw e
-        return say('[unreadable]')
+        return hidden(say('[unreadable]'))
       }
     }
     const object = (x, level) => {
       const name = nameOf(x), inner = v => walk(v, level + 1), parts = []
       const field = k => {
         const d = Object.getOwnPropertyDescriptor(x, k)
-        return !d ? say('empty') : d.get || d.set ? say(d.get && d.set ? '[getter/setter]' : d.get ? '[getter]' : '[setter]') : inner(d.value)
+        return !d ? say('empty') : d.get || d.set ? hidden(say(d.get && d.set ? '[getter/setter]' : d.get ? '[getter]' : '[setter]')) : inner(d.value)
       }
+      const pair = k => `${say(key(k))}: ${field(k)}`, listed = k => Object.getOwnPropertyDescriptor(x, k).enumerable
+      // An error is its name and message, then its own fields and what caused it.
+      if (x instanceof Error) {
+        const own = Reflect.ownKeys(x).filter(k => k !== 'stack' && k !== 'message' && k !== 'name')
+        const fields = own.filter(k => k === 'cause' || k === 'errors' || listed(k))
+        if (fields.length < own.length) unseen = true
+        return say(`${x.name}: ${x.message}${fields.length ? ` {${fields.map(pair).join(', ')}}` : ''}`)
+      }
+      if ((x instanceof Map || x instanceof Set || x instanceof ArrayBuffer || x instanceof DataView) && Reflect.ownKeys(x).length) unseen = true
       if (x instanceof Map) {
         Map.prototype.forEach.call(x, (v, k) => parts.push(`${inner(k)} => ${inner(v)}`))
         return say(`${name}(${parts.length}) {${parts.join(', ')}}`)
@@ -67,13 +90,15 @@ const inside = async () => {
       if (x instanceof ArrayBuffer || ArrayBuffer.isView(x)) {
         const items = x instanceof ArrayBuffer ? new Uint8Array(x) : x instanceof DataView ? new Uint8Array(x.buffer, x.byteOffset, x.byteLength) : x
         for (let i = 0; i < items.length; i++) parts.push(say(Object.is(items[i], -0) ? '-0' : String(items[i])))
+        if (ArrayBuffer.isView(x) && !(x instanceof DataView) && Reflect.ownKeys(x).length > items.length) unseen = true
         return say(`${name}(${items.length}) [${parts.join(', ')}]`)
       }
       const list = Array.isArray(x)
       if (list) for (let i = 0; i < x.length; i++) parts.push(field(i))
       for (const k of Reflect.ownKeys(x)) {
-        if (list && typeof k === 'string' && /^(?:length|0|[1-9]\d*)$/.test(k)) continue
-        if (Object.getOwnPropertyDescriptor(x, k)?.enumerable) parts.push(`${say(key(k))}: ${field(k)}`)
+        if (list && typeof k === 'string' && /^(?:0|[1-9]\d*)$/.test(k)) continue
+        if (listed(k)) parts.push(pair(k))
+        else if (!(list && k === 'length')) unseen = true
       }
       const label = name === null ? '[Object: null prototype] ' : name && name !== (list ? 'Array' : 'Object') ? `${name} ` : ''
       return say(label + (list ? `[${parts.join(', ')}]` : `{${parts.join(', ')}}`))
@@ -106,7 +131,19 @@ const inside = async () => {
     try { make(wrapped) } catch (e) { return reply({ phase: 'typo', msg: print(e, true)[0] }) }
     let ns
     try { ns = await import(j.url) } catch (e) { return reply({ phase: 'load', msg: print(e, true)[0].slice(0, 300) }) }
-    const d = ns.default, all = new Proxy({}, { get: (_, k) => k in ns ? ns[k] : d?.[k], has: (_, k) => k in ns || (d != null && k in Object(d)) })
+    // A plain copy of what the package exports, so it can be listed. A getter stays a getter.
+    const d = ns.default, copy = {}
+    for (const from of [ns, typeof d === 'object' && d ? d : {}]) {
+      for (const k of Object.keys(from)) {
+        if (k === 'default' || Object.hasOwn(copy, k)) continue
+        const { get } = Object.getOwnPropertyDescriptor(from, k)
+        Object.defineProperty(copy, k, { enumerable: true, configurable: true, ...get ? { get: () => from[k] } : { value: from[k], writable: true } })
+      }
+    }
+    const all = new Proxy(copy, {
+      get: (_, k) => Object.hasOwn(copy, k) ? copy[k] : k in ns ? ns[k] : d?.[k],
+      has: (_, k) => Object.hasOwn(copy, k) || k in ns || (d != null && k in Object(d))
+    })
     const m = typeof d === 'function' ? d : all, out = [], whole = []
     const need = s => { if (s === j.pkg) return m; throw Error(`${s} is another package`) }
     const args = names.map(n => n === '__all' ? all : n === 'require' ? need : m)
@@ -120,11 +157,15 @@ const inside = async () => {
     const log = (...a) => {
       try { put(a.map(x => print(x, true))) } catch (e) { if (e !== FLOOD) throw e }
     }
-    if (!line) for (const k of ['log', 'info', 'warn', 'error', 'debug']) console[k] = log
+    if (!line) {
+      for (const k of ['log', 'info', 'warn', 'error', 'debug']) console[k] = log
+      // Their second argument only picks how it looks.
+      console.table = console.dir = x => log(x)
+    }
     // The output as far as we show it. A hash of all of it tells apart two that look the same.
     const printed = (msg = '') => {
       const shown = out.join('\n').slice(0, 4000), full = whole.join('\n'), cut = shown !== full || msg.length > 500
-      return { out: shown, cut, hash: cut ? hash(`${full}\n${msg}`) : '' }
+      return { out: shown, cut, hash: cut ? hash(`${full}\n${msg}`) : '', unseen }
     }
     reply({ phase: 'loaded' })
     try {
@@ -153,7 +194,7 @@ const inside = async () => {
 const src = URL.createObjectURL(new Blob([`(${inside})()`], { type: 'text/javascript' }))
 // Pasted code can post anything, so the frame builds every reply from known fields.
 const text = (x, most) => typeof x === 'string' ? x.slice(0, most) : ''
-const clean = (r, id) => ({ id, phase: r.phase, msg: text(r.msg, 500), out: text(r.out, 4000), value: text(r.value, 200), answer: typeof r.answer === 'boolean' ? r.answer : null, from: r.from === 'package' ? 'package' : 'line', cut: r.cut === true, hash: text(r.hash, 64) })
+const clean = (r, id) => ({ id, phase: r.phase, msg: text(r.msg, 500), out: text(r.out, 4000), value: text(r.value, 200), answer: typeof r.answer === 'boolean' ? r.answer : null, from: r.from === 'package' ? 'package' : 'line', cut: r.cut === true, hash: text(r.hash, 64), unseen: r.unseen === true })
 if (self.origin === 'null' && parent !== self) onmessage = e => {
   if (e.source !== parent || e.data !== 'open' || !e.ports[0]) return
   onmessage = null

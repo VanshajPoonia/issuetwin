@@ -260,6 +260,24 @@ test('the first visitor words', () => {
 test('what is said when the second run did not finish', () => {
   assert.equal(words.unsure('stopped', null, 5, 5), 'Stopped while we ran it again to be sure. So we claim nothing yet.')
   assert.equal(words.unsure('paused', 'network', 5, 5), 'The connection stopped while we ran it again to be sure. So we claim nothing yet.')
-  assert.equal(words.unsure('paused', 'busy', 5, 5), 'jsDelivr asks us to slow down. We stopped after 5 of 5 releases.')
+  assert.equal(words.unsure('paused', 'busy', 5, 5), 'jsDelivr asked us to slow down while we ran it again to be sure. So we claim nothing yet.')
   assert.equal(words.AGAIN.slow, "We can't say. A release was too slow the second time.")
+})
+
+test('one answer we cannot see into proves nothing', () => {
+  const hidden = list => { const g = outs(list); g.rows[0].unseen = true; return g }
+  const cannot = "We can't say. We can't see inside this value."
+  const same = words.changeWords({ groups: [hidden(['a', 'a'])], left: 0, seconds: '1' })
+  assert.equal(same.headline, cannot)
+  assert.deepEqual(same.notes, ['Print the part you want to compare.'])
+  assert.deepEqual(same.letters, ['', ''])
+  assert.deepEqual(same.parts[0].map(p => [p.title, p.out]), [['', 'a']])
+  assert.equal(words.changeWords({ groups: [hidden(['Stopped: x', 'Stopped: x'])], left: 0, seconds: '1' }).headline, cannot)
+  assert.equal(words.changeWords({ groups: [hidden(['a']), outs(['b'], 2)], left: 0, seconds: '1' }).headline, cannot, 'same inside each major is a claim too')
+  const differ = words.changeWords({ groups: [hidden(['a', 'b'])], left: 0, seconds: '1' })
+  assert.equal(differ.headline, 'The answer changed once.')
+  assert.deepEqual(differ.notes, ['Print the part you want to compare.'])
+  assert.deepEqual(differ.letters, ['A', 'B'])
+  const two = words.changeWords({ groups: [hidden(['a', 'a']), outs(['a', 'b'], 2)], left: 0, seconds: '1' })
+  assert.deepEqual(two.lines, [`1.x: ${cannot}`, '2.x: The answer changed once.'])
 })

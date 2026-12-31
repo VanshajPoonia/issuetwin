@@ -149,7 +149,7 @@ export default async function ({ browser, check }) {
     const asked = net.releases().map(u => /@1\.0\.(\d)/.exec(u)[1])
     const batch = (a, b) => asked.slice(a, b).sort().join('')
     assert.deepEqual([batch(0, 2), batch(2, 4), batch(4, 9)], ['17', '17', '23456'], 'two ends for each line, then the middle of the first')
-    assert.deepEqual([batch(9, 12), batch(12)], ['157', '17'], 'the ends and the breaking release once more')
+    assert.deepEqual([batch(9, 12), batch(12, 14), asked.length], ['157', '17', 9 + 25], 'the ends and the breaking release, five times more')
     for (const [have, want, said] of [['9.9.9', '', 'npm has no 9.9.9 of this package.'], ['1.0.5', '1.0.2', 'The new version must be higher than yours.']]) {
       await page.fill('#updateFrom', have)
       await page.fill('#updateTo', want)

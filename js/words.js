@@ -14,13 +14,16 @@ export const REASON = {
 export const STOPPED = 'Stopped: '
 export const CUT = 'The output is longer than we show.'
 export const RANDOM = 'This code gives a different answer each time.'
+export const UNSEEN = "We can't say. We can't see inside this value."
 export const NOTHING = 'Nothing printed'
 export const RUNNING = 'Opening the jars'
 export const EMPTY = { line: 'Fill in the package and the line first.', code: 'Fill in the package and your code first.', have: 'Fill in the version you have first.' }
 export const AGAIN = {
   stopped: 'Stopped while we ran it again to be sure. So we claim nothing yet.',
   network: 'The connection stopped while we ran it again to be sure. So we claim nothing yet.',
-  slow: "We can't say. A release was too slow the second time."
+  busy: 'jsDelivr asked us to slow down while we ran it again to be sure. So we claim nothing yet.',
+  slow: "We can't say. A release was too slow the second time.",
+  gone: "We can't say. A release could not run the second time."
 }
 export const BUTTON = { stop: 'Stop', rest: 'Run the rest' }
 export const ERROR = {
@@ -43,8 +46,8 @@ export function partial(end, why, done, total) {
   return `${why === 'network' ? 'The connection stopped' : 'Stopped'} after ${done} of ${total} releases. What you see is only that part.`
 }
 
-// The second run did not finish. A busy jsDelivr keeps its own sentence.
-export const unsure = (end, why, done, total) => why === 'busy' ? partial(end, why, done, total) : AGAIN[why === 'network' ? 'network' : 'stopped']
+// The second run did not finish.
+export const unsure = (end, why) => AGAIN[why === 'network' || why === 'busy' ? why : 'stopped']
 
 export const typo = msg => {
   const what = String(msg ?? '').replace(/^SyntaxError: /, '')
@@ -104,6 +107,7 @@ export const NOTE = {
   order: 'Some releases came out in another order than their numbers.',
   left: n => n === 1 ? '1 test release was left out.' : `${n} test releases were left out.`,
   random: `${RANDOM} Take out the current date or the random part and run it again.`,
+  unseen: 'Print the part you want to compare.',
   threw: 'Some releases threw an error. If the error is the bug pick “It runs without an error”.'
 }
 
@@ -171,15 +175,17 @@ export function changeWords({ groups, left, seconds }) {
     })
   }))
   const inside = stories.reduce((n, g) => n + Math.max(g.parts.length - 1, 0), 0)
-  const headline = one ? answered(stories[0].parts) : inside ? times(inside) : every.kinds > 1 ? 'Same answer inside each major version.' : answered(every.groups.slice(0, 1))
+  // Two values we cannot see into may differ though they look alike, so nothing is called the same.
+  const blind = g => g.rows.some(r => r.unseen), cannot = !inside && rows.some(r => r.unseen)
+  const headline = cannot ? UNSEEN : one ? answered(stories[0].parts) : inside ? times(inside) : every.kinds > 1 ? 'Same answer inside each major version.' : answered(every.groups.slice(0, 1))
   const none = rows.filter(r => r.state === 'none').length
   return {
     headline,
-    lines: one ? [] : stories.map(g => `${g.major}.x: ${answered(g.parts)}`),
-    parts: stories.map(g => g.parts),
-    letters: rows.map(r => r.out == null ? '' : names.get(answer(r))),
+    lines: one ? [] : stories.map(g => `${g.major}.x: ${g.parts.length === 1 && blind(g) ? UNSEEN : answered(g.parts)}`),
+    parts: stories.map(g => cannot ? g.parts.map(p => ({ ...p, title: '', between: '' })) : g.parts),
+    letters: rows.map(r => cannot || r.out == null ? '' : names.get(answer(r))),
     facts: [`${checked(rows.length, one ? groups[0].major : null, seconds)}${none ? ` ${couldNot(none)}.` : ''}`],
-    notes: [groups.some(g => backwards(g.rows)) && NOTE.order, left > 0 && NOTE.left(left)].filter(Boolean)
+    notes: [rows.some(r => r.unseen) && NOTE.unseen, groups.some(g => backwards(g.rows)) && NOTE.order, left > 0 && NOTE.left(left)].filter(Boolean)
   }
 }
 

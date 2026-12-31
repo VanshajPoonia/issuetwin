@@ -3,8 +3,11 @@ import assert from 'node:assert/strict'
 import { fake, meta, open } from './fake.mjs'
 
 // Talks to the box the way the engine does, and keeps every message as it arrives.
-const raw = (page, code, ms = 1500) => page.evaluate(({ code, ms }) => new Promise(done => {
+const raw = (page, code) => page.evaluate(code => new Promise(done => {
   const frame = document.createElement('iframe'), got = []
+  // Waits for the reply however slow the machine is, then a moment more for any that should not follow.
+  const end = () => { frame.remove(); done(got) }
+  let timer = setTimeout(end, 90000)
   frame.setAttribute('sandbox', 'allow-scripts')
   frame.src = 'box.html'
   frame.hidden = true
@@ -12,15 +15,18 @@ const raw = (page, code, ms = 1500) => page.evaluate(({ code, ms }) => new Promi
     const channel = new MessageChannel()
     channel.port1.onmessage = ({ data }) => {
       got.push(data)
+      if (got.length > 1) {
+        clearTimeout(timer)
+        timer = setTimeout(end, 500)
+      }
       if (got.length === 1) channel.port1.postMessage({ id: 1, pkg: 'jar', name: 'jar', kind: 'code', code, url: 'https://cdn.jsdelivr.net/npm/jar@1.0.0/+esm' })
     }
     frame.contentWindow.postMessage('open', '*', [channel.port2])
   }
   document.body.append(frame)
-  setTimeout(() => { frame.remove(); done(got) }, ms)
-}), { code, ms })
+}), code)
 
-const FIELDS = ['answer', 'cut', 'from', 'hash', 'id', 'msg', 'out', 'phase', 'value']
+const FIELDS = ['answer', 'cut', 'from', 'hash', 'id', 'msg', 'out', 'phase', 'unseen', 'value']
 
 export default async function ({ browser, check }) {
   async function setup(release = () => 'export default 1') {
@@ -28,9 +34,9 @@ export default async function ({ browser, check }) {
     await fake(context, { packages: { jar: meta(['1.0.0', '1.0.1', '1.0.2', '1.0.3', '1.0.4']) }, release })
     return { context, ...await open(context) }
   }
-  const one = async (title, code, test, release, ms) => check(title, async () => {
+  const one = async (title, code, test, release) => check(title, async () => {
     const { context, page } = await setup(release)
-    const got = await raw(page, code, ms)
+    const got = await raw(page, code)
     await context.close()
     assert.deepEqual(got[0], { ready: true })
     test(got.slice(1))
@@ -38,12 +44,12 @@ export default async function ({ browser, check }) {
   const answer = (got, phase, out) => assert.deepEqual(got.map(r => [r.phase, r.out]), [[phase, out]], JSON.stringify(got))
 
   await one('a second loaded does not restart the 2 seconds', 'setInterval(() => postMessage({ box: 1, phase: "loaded" }), 500); await new Promise(() => {})',
-    got => answer(got, 'slow', ''), undefined, 4500)
+    got => answer(got, 'slow', ''))
 
   await one('only known fields pass, with their types forced', 'postMessage({ box: 1, phase: "done", out: { a: 1 }, msg: 5, value: 7, answer: "yes", from: "me", cut: "x", hash: {}, ready: true, extra: 1, id: 99 })', got => {
     assert.equal(got.length, 1)
     assert.deepEqual(Object.keys(got[0]).sort(), FIELDS)
-    assert.deepEqual(got[0], { phase: 'done', out: '', msg: '', value: '', answer: null, from: 'line', cut: false, hash: '', id: 1 })
+    assert.deepEqual(got[0], { phase: 'done', out: '', msg: '', value: '', answer: null, from: 'line', cut: false, hash: '', unseen: false, id: 1 })
   })
 
   await one('pasted code cannot say ready', 'postMessage({ box: 1, ready: true }); console.log(1)',
@@ -108,6 +114,70 @@ export default async function ({ browser, check }) {
     assert.equal((await said("const s = 'y'.repeat(1e5); for (;;) console.log(s)")).phase, 'flood')
     assert.equal((await said("try { console.log('y'.repeat(2e6)) } catch {} 1")).phase, 'flood')
     assert.equal((await said("Array(1e7).fill({})")).phase, 'flood')
+  })
+
+  await check('a package with no default function can be listed', async () => {
+    const code = [
+      "const seen = []",
+      "for (const k in m) seen.push(k)",
+      "console.log(Object.keys(m).join(), seen.join(), Object.keys({ ...m }).join(), Object.keys(__all).join())",
+      "console.log('format' in m, 'nope' in m, Object.keys(m).includes('format'), m.format(), m)",
+      "m.n = 9; m.extra = 1",
+      "console.log(m.n, m.extra)"
+    ].join('\n')
+    const listed = async source => {
+      const { context, page } = await setup(() => source)
+      const got = (await raw(page, code))[1]
+      await context.close()
+      assert.equal(got.phase, 'done', JSON.stringify(got))
+      return got.out.split('\n')
+    }
+    const named = await listed('export const format = () => 1; export const n = 2')
+    assert.deepEqual(named.slice(0, 2), ['format,n format,n format,n format,n', 'true false true 1 {format: a function, n: 2}'])
+    const object = await listed('export default { format: () => 1, n: 3 }; export const also = 4')
+    assert.deepEqual(object.slice(0, 2), ['also,format,n also,format,n also,format,n also,format,n', 'true false true 1 {also: 4, format: a function, n: 3}'])
+  })
+
+  await check('URL and errors are printed with what they hold', async () => {
+    const code = [
+      "console.log(new URL('https://a.example/x?y=1'), new URLSearchParams('a=1&b=2'))",
+      "console.log(Object.assign(new Error('boom'), { code: 'E1' }))",
+      "console.log(new TypeError('top', { cause: new RangeError('under') }))",
+      "const loop = new Error('loop'); loop.cause = loop",
+      "console.log(loop)",
+      "console.table([{ a: 1 }]); console.dir({ b: 2 }, { depth: 0 })",
+      "throw Object.assign(new Error('stop', { cause: 'why' }), { status: 7 })"
+    ].join('\n')
+    const got = await said(code)
+    assert.equal(got.out, [
+      "URL https://a.example/x?y=1 URLSearchParams a=1&b=2",
+      "Error: boom {code: 'E1'}",
+      "TypeError: top {cause: RangeError: under}",
+      "Error: loop {cause: [circular]}",
+      "[{a: 1}]",
+      "{b: 2}"
+    ].join('\n'))
+    assert.equal(got.msg, "Error: stop {cause: 'why', status: 7}")
+  })
+
+  await check('a value we cannot see into is marked', async () => {
+    const hidden = {
+      function: '(() => 1)',
+      getter: '({ get a() { return 1 } })',
+      iterator: '([1, 2].values())',
+      generator: '((function* () {})())',
+      'not enumerable': "Object.defineProperty({}, 'a', { value: 1 })",
+      'private field': 'new (class Box { #v = 1 })()',
+      'class instance': 'new (class Dog { name = 1 })()',
+      'weak map': 'new WeakMap()',
+      promise: '[Promise.resolve(1)]',
+      'own error class': "new (class Oops extends Error {})('x')",
+      'extra on a date': 'Object.assign(new Date(0), { a: 1 })',
+      thrown: "(() => { throw new (class Oops extends Error {})('x') })()"
+    }
+    for (const [what, source] of Object.entries(hidden)) assert.equal((await said(`console.log(${source})`)).unseen, true, what)
+    const plain = "console.log(1, 'a', null, {a: [1]}, Object.create(null), new Map([[1, 2]]), new Set([1]), new Date(0), /a/g, new Uint8Array(2), new URL('https://a.example'), new Error('x'), 'x'.match(/x/))"
+    assert.equal((await said(plain)).unseen, false)
   })
 
   await check('the engine takes ready once', async () => {

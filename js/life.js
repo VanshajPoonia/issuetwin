@@ -128,10 +128,11 @@ function showChanges(job, lists, jars) {
   say.textContent = found.headline
   job.rows.forEach((r, i) => paint(jars.get(r), r, found.letters[i]))
   const answers = list => el('ol', { className: 'answers' }, ...list.map(part => el('li', {},
-    el('strong', {}, part.title), part.between ? el('p', {}, part.between) : null, el('pre', {}, part.out), part.cut ? el('p', {}, words.CUT) : null)))
+    part.title ? el('strong', {}, part.title) : null, part.between ? el('p', {}, part.between) : null, el('pre', {}, part.out), part.cut ? el('p', {}, words.CUT) : null)))
   const groups = lists.flatMap((list, i) => [found.lines[i] ? el('p', {}, found.lines[i]) : null, list, answers(found.parts[i])])
   const buttons = afterResult(job, found, { parts: found.parts.flat(), notes: found.notes })
-  arrange(body, [...found.facts.map(f => el('p', {}, f)), notes(found.notes), ...groups, KEYS.changes, reasons(job.rows), buttons])
+  const lettered = found.letters.some(Boolean)
+  arrange(body, [...found.facts.map(f => el('p', {}, f)), notes(found.notes), ...groups, lettered ? KEYS.changes : null, reasons(job.rows), buttons])
 }
 
 function show(job, lists) {
@@ -178,7 +179,7 @@ async function run(signal) {
 
   if (end.end === 'done') {
     if (end.differs) return showUnsure(job, lists, words.RANDOM, [words.NOTE.random])
-    if (end.slow) return showUnsure(job, lists, words.AGAIN.slow)
+    if (end.unsure) return showUnsure(job, lists, end.unsure)
     return job.way === 'true' ? show(job, lists) : showChanges(job, lists, jars)
   }
   if (end.end === 'typo') { say.textContent = words.typo(end.msg); body.replaceChildren(); return }

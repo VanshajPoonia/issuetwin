@@ -3,7 +3,7 @@ import { startRun } from './engine.js'
 import { write } from './link.js'
 import { answer } from './story.js'
 import { draw } from './picture.js'
-import { AFTER, BUTTON, REASON, jarText, couldNot, issueText, runOn } from './words.js'
+import { AFTER, AGAIN, BUTTON, REASON, jarText, couldNot, issueText, runOn } from './words.js'
 
 export function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props)
@@ -58,13 +58,16 @@ export function inBox(job, signal) {
   return run.finished
 }
 
-// Releases once more, to find answers that change by themselves. differs and slow count only when that run ended done.
-// A release that ran out of time gave no second answer, so it does not count as a different one.
+const SLOW = [REASON.slow, REASON.slowLoad], ABSENT = [REASON.missing, REASON.noBrowser]
+
+// Releases once more, to find answers that change by themselves. differs and unsure count only when that run ended done.
+// A release that ran out of time or could not load gave no second answer, so it is not a different one.
 export async function recheck(job, before, signal) {
   const rows = before.map(r => ({ v: r.v, state: 'wait' }))
   const end = await inBox({ ...job, rows, onRow: (i, result) => Object.assign(rows[i], result), onCount: () => {} }, signal)
-  const late = rows.map(r => r.why === REASON.slow || r.why === REASON.slowLoad), done = end.end === 'done'
-  return { ...end, differs: done && rows.some((r, i) => !late[i] && answer(r) !== answer(before[i])), slow: done && late.includes(true) }
+  const done = end.end === 'done', among = list => rows.some(r => list.includes(r.why))
+  const differs = done && rows.some((r, i) => ![...SLOW, ...ABSENT].includes(r.why) && answer(r) !== answer(before[i]))
+  return { ...end, differs, unsure: !done ? '' : among(SLOW) ? AGAIN.slow : among(ABSENT) ? AGAIN.gone : '' }
 }
 
 // The headline comes just under the top unless it and the first jars are in view. A bar that sticks takes the bottom.

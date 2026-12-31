@@ -82,6 +82,25 @@ export default async function ({ browser, check }) {
     return `${await text(page, '#updateSay')} ${line}`
   })
 
+  // Each release must say the same whether we list the package or ask for the one name.
+  for (const [pkg, name] of [['date-fns', 'format'], ['uuid', 'v4']]) {
+    await live(`${pkg}: listing m finds ${name} wherever it is a function`, async page => {
+      const rows = async line => {
+        await page.fill('#lifePkg', pkg)
+        await page.fill('#lifeLine', line)
+        await page.click('#lifeGo')
+        await page.waitForFunction(() => document.querySelector('#lifeGo').textContent === 'Stop')
+        await settled(page)
+        return [await text(page, '#lifeSay'), await page.locator('#lifeBody .jars li').evaluateAll(all => all.map(li => li.title))]
+      }
+      const [listed, a] = await rows(`Object.keys(m).includes('${name}')`)
+      const [asked, b] = await rows(`typeof m.${name} === 'function'`)
+      assert.deepEqual(a, b)
+      assert.equal(listed, asked)
+      return `${listed} ${a.length} releases`
+    })
+  }
+
   await live('express, newest', async page => {
     await page.fill('#lifePkg', 'express')
     await page.fill('#lifeLine', "typeof m === 'function'")

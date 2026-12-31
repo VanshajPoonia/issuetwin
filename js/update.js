@@ -6,7 +6,7 @@ import { answer, update } from './story.js'
 import * as words from './words.js'
 import { el, grow, jar, jarList, notes, reasons, inBox, recheck, reveal, mainButton, after } from './ui.js'
 
-const MOST = 5
+const MOST = 5, TIMES = 5
 const EXAMPLE = { pkg: 'lodash', from: '4.16.6', to: '4.17.0', codes: ["m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1"] }
 const $ = id => document.getElementById(id)
 const form = $('updateForm'), pkg = $('updatePkg'), from = $('updateFrom'), to = $('updateTo'), list = $('updateLines'), add = $('updateAdd')
@@ -111,7 +111,7 @@ function plan(lines) {
   return { ends, changed }
 }
 
-// Both ends of a line and the release where it changes, each asked once more.
+// Both ends of a line and the release where it changes, to be asked again.
 const again = ({ rows }) => [...new Set([rows[0], rows.at(-1), rows[update(rows).at]])].filter(r => r && answer(r) !== null)
 
 const card = (line, ...said) => el('li', {}, el('pre', {}, line.source), ...said,
@@ -169,20 +169,23 @@ async function run(signal) {
     }
     if (end.end !== 'done') break
   }
-  let checking = false, differs = false, slow = false
-  for (const line of job.lines) {
-    if (end.end !== 'done') break
-    checking = true
-    end = await recheck({ pkg: job.pkg, kind: 'line', code: line.code, want: 'true' }, again(line), signal)
-    differs ||= end.differs
-    slow ||= end.slow
+  // The chosen releases five times more. The first difference ends it.
+  let checking = false, differs = false, unsure = ''
+  for (let round = 0; round < TIMES; round++) {
+    for (const line of job.lines) {
+      if (end.end !== 'done' || differs || unsure) break
+      checking = true
+      end = await recheck({ pkg: job.pkg, kind: 'line', code: line.code, want: 'true' }, again(line), signal)
+      differs = end.differs
+      unsure = end.unsure
+    }
   }
   job.ms += performance.now() - started
   if (signal.reason === 'replaced') return
 
   if (end.end === 'done') {
     if (differs) return showUnsure(job, words.RANDOM, [words.NOTE.random])
-    return slow ? showUnsure(job, words.AGAIN.slow) : show(job)
+    return unsure ? showUnsure(job, unsure) : show(job)
   }
   body.replaceChildren()
   if (end.end === 'typo') { say.textContent = words.typo(end.msg); return }
