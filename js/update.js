@@ -73,7 +73,7 @@ async function ready(signal) {
   say.textContent = ''
   const empty = !name ? pkg : !have ? from : !sources.length ? areas()[0] : null
   if (empty) return empty.focus()
-  const lines = sources.map(source => ({ source, ...prepare(source, name) }))
+  const lines = sources.map(source => ({ source, ...prepare(source, name, true) }))
   const refused = lines.find(l => l.problem)
   if (refused) { say.textContent = words.refusal(refused); return }
   say.textContent = words.RUNNING

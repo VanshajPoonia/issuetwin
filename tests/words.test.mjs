@@ -235,3 +235,8 @@ test('a long output says so in the copy text too', () => {
   const text = words.issueText({ headline: 'H.', parts: found.parts[0], facts: [], notes: [], code: 'm()', run: 'R.', link: null })
   assert.equal(text.split(words.CUT).length, 2)
 })
+
+test('a file we cannot read and an import in a line', () => {
+  assert.equal(words.PROJECT.problems.unknown, "We can't read this file yet. We can read package.json, package-lock.json, yarn.lock and pnpm-lock.yaml.")
+  assert.equal(words.refusal({ problem: 'line' }), 'Leave the import out. The package is already there as m.')
+})

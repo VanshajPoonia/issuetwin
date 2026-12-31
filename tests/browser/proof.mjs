@@ -105,4 +105,26 @@ export default async function ({ browser, check }) {
     await noCopy(other.page, '#updateBody')
     await other.context.close()
   })
+
+  await check('every way to import the package works, and a line may end in a semicolon', async () => {
+    const { context, page } = await setup(n => n, 2)
+    await page.check('input[value="changes"]')
+    await page.fill('#lifePkg', 'jar')
+    for (const source of ["import m from 'jar'\nm.v", "import * as m from 'jar'\nm.v", "const m = require('jar')\nm.v"]) {
+      await page.fill('#lifeCode', source)
+      await page.click('#lifeGo')
+      await settled(page)
+      assert.deepEqual(await page.locator('#lifeBody pre').allTextContents(), ['0', '1'], source)
+    }
+    await page.check('input[value="true"]')
+    await page.fill('#lifeLine', 'm.v >= 0;')
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), 'Healthy in every 1.x release.')
+    await page.fill('#lifeLine', "import m from 'jar'; m.v")
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), 'Leave the import out. The package is already there as m.')
+    await context.close()
+  })
 }

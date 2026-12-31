@@ -67,13 +67,17 @@ function yarn(lines) {
   const list = collector()
   let name = null
   for (const line of lines) {
-    if (/^[^\s#].*:$/.test(line)) {
+    // A very long key sits after a question mark, with its colon on the next line.
+    const header = line.startsWith('? ') ? `${line.slice(2)}:` : line
+    if (header !== ':' && /^[^\s#].*:$/.test(header)) {
       if (name !== null) return { problem: 'broken' }
-      name = line.startsWith('__metadata') ? null : yarnName(line)
+      name = header.startsWith('__metadata') ? null : yarnName(header)
     } else if (name !== null) {
       const found = /^ {2}version(?: "([^"]+)"|: "?([^"\s]+)"?)$/.exec(line)
       if (!found) continue
-      list.version(name, found[1] ?? found[2])
+      const version = found[1] ?? found[2]
+      // A workspace of the project itself, not a package from npm.
+      if (version !== '0.0.0-use.local') list.version(name, version)
       name = null
     }
   }
@@ -85,8 +89,9 @@ function pnpm(lines) {
   let section = ''
   for (const line of lines) {
     if (/^\S/.test(line)) section = line.replace(/:.*$/, '')
-    else if ((section === 'packages' || section === 'snapshots') && /^ {2}\S.*:( \{\})?$/.test(line)) {
-      const key = line.trim().replace(/:( \{\})?$/, '').replaceAll("'", '').split('(')[0].replace(/^\//, '')
+    else if ((section === 'packages' || section === 'snapshots') && /^ {2}(\? .+|[^\s?:].*:( \{\})?)$/.test(line)) {
+      const raw = line.trim(), long = raw.startsWith('? ')
+      const key = (long ? raw.slice(2) : raw.replace(/:( \{\})?$/, '')).replace(/['"]/g, '').split('(')[0].replace(/^\//, '')
       const found = /^((?:@[^/@]+\/)?[^/@]+)[@/](\d+\.\d+\.\d+[^_]*)(?:_.*)?$/.exec(key)
       if (found) list.version(found[1], found[2])
       else list.skip()
@@ -104,7 +109,8 @@ export function read(text) {
     try {
       data = JSON.parse(clean)
     } catch {
-      return { problem: 'broken' }
+      // bun.lock is JSON with extra commas. It is not cut off.
+      return { problem: /^\{\s*"lockfileVersion":\s*\d+,\s*("configVersion":\s*\d+,\s*)?"workspaces":/.test(clean) ? 'unknown' : 'broken' }
     }
     return json(data)
   }

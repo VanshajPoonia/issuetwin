@@ -91,7 +91,7 @@ async function ready(signal) {
   body.replaceChildren()
   say.textContent = ''
   if (!name || !source) return (name ? area : pkg).focus()
-  const made = prepare(source, name)
+  const made = prepare(source, name, how === 'true')
   if (made.problem) { say.textContent = words.refusal(made); return }
   say.textContent = words.RUNNING
   let found

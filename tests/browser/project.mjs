@@ -37,7 +37,7 @@ export default async function ({ browser, check }) {
     assert.match(await cards.first().textContent(), /Newer than our list, or not checked yet\./)
     assert.equal(await look(lock({ react: '19.0.0' })), 'None of our 3 bugs was found. That does not mean your project is safe.')
     assert.equal(await look('{"dependencies":'), 'This file is cut off or broken.')
-    assert.equal(await look('hello'), 'We can read package.json, package-lock.json, yarn.lock and pnpm-lock.yaml.')
+    assert.equal(await look('hello'), "We can't read this file yet. We can read package.json, package-lock.json, yarn.lock and pnpm-lock.yaml.")
     assert.deepEqual(errors, [])
     await context.close()
   })

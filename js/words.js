@@ -41,9 +41,9 @@ export const typo = msg => {
   const what = String(msg ?? '').replace(/^SyntaxError: /, '')
   return `Your code has a typo${what && `: ${what}`}. We can run plain JavaScript only.`
 }
-export const refusal = ({ problem, what }) => problem === 'part'
-  ? `${what} is an extra part of the package. We can only run the package itself.`
-  : `This code also needs ${what}. We can run one package at a time.`
+export const refusal = ({ problem, what }) => problem === 'line' ? 'Leave the import out. The package is already there as m.'
+  : problem === 'part' ? `${what} is an extra part of the package. We can only run the package itself.`
+    : `This code also needs ${what}. We can run one package at a time.`
 
 const JAR = { bug: 'the bug is alive', ok: 'healthy', ran: 'it ran', none: 'could not run', wait: 'not run yet' }
 export const jarText = (row, letter) => `${row.v}, ${letter ? `answer ${letter}` : JAR[row.state]}${row.deprecated ? ', deprecated' : ''}`
@@ -252,7 +252,7 @@ export const PROJECT = {
     notChecked: 'Newer than our list, or not checked yet.',
     healthy: 'Healthy.'
   },
-  problems: { empty: CANNOT_READ, unknown: CANNOT_READ, broken: 'This file is cut off or broken.', tooBig: 'This file is too big. We read up to 10 MB.' },
+  problems: { empty: CANNOT_READ, unknown: `We can't read this file yet. ${CANNOT_READ}`, broken: 'This file is cut off or broken.', tooBig: 'This file is too big. We read up to 10 MB.' },
   noList: 'We could not load our list. Reload the page.',
   report: 'The report',
   here: 'Run it here',

@@ -36,3 +36,16 @@ test('package names', () => {
   for (const name of ['lodash', '@scope/name', 'date-fns', 'lodash.get']) assert.ok(goodName(name), name)
   for (const name of ['', 'a/b', 'lodash@4', '../x', '.x', 'a b', 'x'.repeat(215)]) assert.ok(!goodName(name), name)
 })
+
+test('an import named m makes no second m', () => {
+  for (const source of [`import m from 'dayjs'\nm()`, `import m, { a } from 'dayjs'\nm(a)`]) assert.doesNotMatch(code(source), /const m\b/, source)
+  assert.match(code(`import * as m from 'dayjs'`), /const m = __all;/)
+})
+
+test('the one line field takes a semicolon but no import', () => {
+  const line = source => prepare(source, 'dayjs', true)
+  for (const [from, to] of [['m() === 1;', 'm() === 1'], ['m() === 1;; ', 'm() === 1'], ['m() === 1; // why', 'm() === 1// why'], [`m() === 'a;//b'`, `m() === 'a;//b'`], [`m(';')`, `m(';')`]]) assert.equal(line(from).code.trim(), to, from)
+  for (const source of [`import m from 'dayjs'; m()`, `import { a } from 'dayjs'`, `import 'dayjs'`]) assert.deepEqual(line(source), { problem: 'line' }, source)
+  assert.equal(line(`import x from 'other'`).problem, 'other')
+  assert.equal(code('m();'), '\nm();', 'code keeps its semicolons')
+})
