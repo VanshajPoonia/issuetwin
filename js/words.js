@@ -181,3 +181,39 @@ export function updateWords({ lines, ran, left, seconds }) {
     notes: [left > 0 && NOTE.left(left)].filter(Boolean)
   }
 }
+
+export const LINK = {
+  shared: 'Somebody sent you this code. Read it first. It runs only when you press the button.',
+  hidden: 'This link holds hidden characters, so we did not open it.',
+  bad: 'This link is broken.'
+}
+export const AFTER = { issue: 'Copy for the GitHub issue', link: 'Copy the link', picture: 'Download the picture', copied: 'Copied', here: 'Copy it from here' }
+export const more = n => `and ${n} more`
+export const lineNumber = (i, said) => `Line ${i + 1}: ${said}`
+
+// A fence one backtick longer than any run of backticks inside.
+export function fence(text, kind = '') {
+  const ticks = '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map(m => m[0].length + 1)))
+  return `${ticks}${kind}\n${text}\n${ticks}`
+}
+
+export function runOn(agent, zone, date) {
+  const found = /(?:Edg|Firefox|Chrome)\/(\d+)|Version\/(\d+).*Safari/.exec(agent)
+  const name = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : 'Safari'
+  const browser = found ? `${name} ${found[1] ?? found[2]}` : 'a browser'
+  return `Run in ${browser}, time zone ${zone}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}.`
+}
+
+// parts: the answers of "where it changed". link is null on localhost.
+export function issueText({ headline, lines = [], parts = [], facts, notes, code, run, link }) {
+  return [
+    `**${headline}**`,
+    ...lines,
+    ...parts.flatMap(p => [p.title, p.between, fence(p.out)]),
+    ...facts,
+    ...notes,
+    fence(code, 'js'),
+    run,
+    link
+  ].filter(Boolean).join('\n\n')
+}

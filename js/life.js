@@ -3,7 +3,7 @@ import { load, majors } from './registry.js'
 import { prepare } from './imports.js'
 import { parse } from './versions.js'
 import * as words from './words.js'
-import { el, grow, jar, paint, jarList, notes, reasons, inBox, mainButton } from './ui.js'
+import { el, grow, jar, paint, jarList, notes, reasons, inBox, mainButton, after } from './ui.js'
 
 const EXAMPLES = {
   key: { pkg: 'lodash', major: '4', code: "(m.zipObjectDeep(['__proto__.jar'],[1]), ({}).jar) === undefined" },
@@ -69,6 +69,8 @@ function clear() {
   body.replaceChildren()
 }
 
+export const fromLink = ({ codes, ...state }) => fill({ ...state, code: codes[0] })
+
 export function fill({ way: how = 'true', pkg: name, major = 'newest', code: source, want: should = 'true' }) {
   clear()
   chooseWay(how)
@@ -117,6 +119,14 @@ async function changesByItself(job, signal) {
   return again !== newest.out
 }
 
+// The link names the major that was run, so it says the same thing next year.
+const share = job => ({ see: 'life', way: job.way, pkg: job.pkg, major: job.groups.length > 1 ? 'all' : String(job.groups[0].major), want: job.want, codes: [job.source] })
+const afterResult = (job, found, extra, copy) => after({
+  share: share(job), copy,
+  report: { headline: found.headline, lines: found.lines, facts: found.facts, code: job.source, ...extra },
+  picture: { headline: found.headline, pkg: job.pkg, code: job.source, jars: job.rows.map((r, i) => ({ state: r.state, letter: found.letters?.[i] })) }
+})
+
 function showChanges(job, lists, jars, random) {
   const found = words.changeWords({ groups: job.groups, left: job.left, seconds: (job.ms / 1000).toFixed(1) })
   say.textContent = found.headline
@@ -124,7 +134,9 @@ function showChanges(job, lists, jars, random) {
   const answers = list => el('ol', { className: 'answers' }, ...list.map(part => el('li', {},
     el('strong', {}, part.title), part.between ? el('p', {}, part.between) : null, el('pre', {}, part.out))))
   const groups = lists.flatMap((list, i) => [found.lines[i] ? el('p', {}, found.lines[i]) : null, list, answers(found.parts[i])])
-  body.replaceChildren(...[...found.facts.map(f => el('p', {}, f)), notes([...found.notes, ...random ? [words.NOTE.random] : []]), ...groups, KEYS.changes, reasons(job.rows)].filter(Boolean))
+  const said = [...found.notes, ...random ? [words.NOTE.random] : []]
+  const buttons = afterResult(job, found, { parts: found.parts.flat(), notes: said }, !random)
+  body.replaceChildren(...[...found.facts.map(f => el('p', {}, f)), notes(said), ...groups, KEYS.changes, reasons(job.rows), buttons].filter(Boolean))
 }
 
 function show(job, lists) {
@@ -132,7 +144,8 @@ function show(job, lists) {
   say.textContent = found.headline
   const parts = [...found.facts.map(f => el('p', {}, f)), notes(found.notes)].filter(Boolean)
   const jars = lists.flatMap((list, i) => found.lines[i] ? [el('p', {}, found.lines[i]), list] : [list])
-  body.replaceChildren(...found.lines.length ? [...jars, ...parts] : [...parts, ...jars], KEYS.true, ...[reasons(job.rows)].filter(Boolean))
+  const buttons = afterResult(job, found, { notes: found.notes }, true)
+  body.replaceChildren(...found.lines.length ? [...jars, ...parts] : [...parts, ...jars], KEYS.true, ...[reasons(job.rows), buttons].filter(Boolean))
 }
 
 async function run(signal) {

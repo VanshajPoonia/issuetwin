@@ -144,3 +144,18 @@ test('update lines and headlines', () => {
   assert.equal(words.UPDATE.lower, 'The new version must be higher than yours.')
   assert.equal(words.UPDATE.remove(2), 'Remove line 2')
 })
+
+test('the copy text', () => {
+  assert.equal(words.fence('a', 'js'), '```js\na\n```')
+  assert.equal(words.fence('a ```` b'), '`````\na ```` b\n`````')
+  const run = words.runOn('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/143.0.0.0 Safari/537.36', 'Europe/Rome', new Date(2026, 11, 31, 12))
+  assert.equal(run, 'Run in Chrome 143, time zone Europe/Rome, 31 December 2026.')
+  assert.match(words.runOn('Gecko/20100101 Firefox/130.0', 'UTC', new Date(2026, 0, 2)), /^Run in Firefox 130,/)
+  assert.match(words.runOn('Version/18.1 Safari/605.1', 'UTC', new Date(2026, 0, 2)), /^Run in Safari 18,/)
+  const text = words.issueText({ headline: 'H.', facts: ['F.'], notes: ['N.'], code: 'm()', run, link: null })
+  assert.equal(text, `**H.**\n\nF.\n\nN.\n\n\`\`\`js\nm()\n\`\`\`\n\n${run}`)
+  assert.ok(words.issueText({ headline: 'H.', facts: [], notes: [], code: 'm()', run, link: 'https://x/#a' }).endsWith('https://x/#a'))
+  assert.equal(words.more(72), 'and 72 more')
+  assert.equal(words.lineNumber(0, 'Still true.'), 'Line 1: Still true.')
+  assert.equal(words.LINK.bad, 'This link is broken.')
+})

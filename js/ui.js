@@ -1,6 +1,8 @@
 // Small page pieces the three sections share. Text only ever goes in as text.
 import { startRun } from './engine.js'
-import { BUTTON, jarText, couldNot } from './words.js'
+import { write } from './link.js'
+import { draw } from './picture.js'
+import { AFTER, BUTTON, jarText, couldNot, issueText, runOn } from './words.js'
 
 export function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props)
@@ -75,4 +77,48 @@ export function mainButton(form, button, run) {
     stop: reason => active?.abort(reason),
     reset: () => { if (!active) button.textContent = idle }
   }
+}
+
+const LOCAL = ['localhost', '127.0.0.1', '[::1]']
+
+// The buttons after a result. copy false hides what would pin down an answer that changes by itself.
+export function after({ share, report, picture, copy = true }) {
+  const hash = write(share), url = hash && `${location.origin}${location.pathname}${hash}`
+  const area = el('textarea', { readOnly: true, rows: 6, className: 'paste' })
+  const fallback = el('label', { className: 'field', hidden: true }, AFTER.here, area)
+
+  function copies(label, text) {
+    const button = el('button', { type: 'button' }, label)
+    let timer
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(text())
+      } catch {
+        fallback.hidden = false
+        area.value = text()
+        area.focus()
+        area.select()
+        return
+      }
+      button.textContent = AFTER.copied
+      clearTimeout(timer)
+      timer = setTimeout(() => { button.textContent = label }, 1500)
+    }
+    return button
+  }
+
+  const issue = () => issueText({
+    ...report,
+    run: runOn(navigator.userAgent, Intl.DateTimeFormat().resolvedOptions().timeZone, new Date()),
+    link: LOCAL.includes(location.hostname) ? null : url
+  })
+  const download = el('button', { type: 'button' }, AFTER.picture)
+  download.onclick = async () => {
+    const href = URL.createObjectURL(await draw(picture))
+    el('a', { href, download: `issuetwin-${share.pkg.replace(/^@/, '').replace('/', '_')}.png` }).click()
+    setTimeout(() => URL.revokeObjectURL(href), 10000)
+  }
+  return el('div', { className: 'results' },
+    el('div', { className: 'after' }, copy ? copies(AFTER.issue, issue) : null, url ? copies(AFTER.link, () => url) : null, copy ? download : null),
+    fallback)
 }

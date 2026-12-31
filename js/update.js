@@ -3,7 +3,7 @@ import { load } from './registry.js'
 import { prepare } from './imports.js'
 import { compare, parse } from './versions.js'
 import * as words from './words.js'
-import { el, grow, jar, jarList, notes, reasons, inBox, mainButton } from './ui.js'
+import { el, grow, jar, jarList, notes, reasons, inBox, mainButton, after } from './ui.js'
 
 const MOST = 5
 const $ = id => document.getElementById(id)
@@ -54,6 +54,8 @@ function clear() {
   say.textContent = ''
   body.replaceChildren()
 }
+
+export const fromLink = state => fill(state)
 
 export function fill({ pkg: name, from: have, to: want = '', codes }) {
   clear()
@@ -108,7 +110,15 @@ function show(job) {
     el('pre', {}, line.source), el('p', {}, el('strong', {}, found.lines[i])),
     jarList(line.rows.filter(r => r.state !== 'wait').map(jar)), reasons(line.rows)))
   key.hidden = false
-  body.replaceChildren(...[el('ol', { className: 'cards' }, ...cards), ...found.facts.map(f => el('p', {}, f)), notes(found.notes), key].filter(Boolean))
+  // The first line that breaks leads the picture.
+  const lead = job.lines[Math.max(found.lines.findIndex(s => s.startsWith('Breaks')), 0)]
+  const codes = job.lines.map(l => l.source)
+  const buttons = after({
+    share: { see: 'update', pkg: job.pkg, from: job.from, to: job.to, codes },
+    report: { headline: found.headline, lines: found.lines.map((s, i) => words.lineNumber(i, s)), facts: found.facts, notes: found.notes, code: codes.join('\n') },
+    picture: { headline: found.headline, pkg: `${job.pkg} ${job.from} to ${job.to}`, code: lead.source, jars: lead.rows.filter(r => r.state !== 'wait') }
+  })
+  body.replaceChildren(...[el('ol', { className: 'cards' }, ...cards), ...found.facts.map(f => el('p', {}, f)), notes(found.notes), key, buttons].filter(Boolean))
 }
 
 async function run(signal) {
