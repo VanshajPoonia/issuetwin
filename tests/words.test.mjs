@@ -139,7 +139,7 @@ const updated = (lines, options = {}) => words.updateWords({ lines: lines.map(li
 
 test('update lines and headlines', () => {
   const found = updated(['owo', 'oob', 'onb', 'bob', 'boo', 'bnno', 'nob', 'oon'])
-  assert.deepEqual(found.lines, ['Still true.', 'Breaks in 1.2.0.', 'Breaks between 1.0.0 and 1.2.0.', 'Was already false and still is.', 'Was false. True again in 1.1.0.', 'Was false. True again by 1.3.0.', "Could not run on 1.0.0. We don't know.", "Could not run on 1.2.0. We don't know."])
+  assert.deepEqual(found.lines, ['Still true.', 'Breaks in 1.2.0.', 'Breaks between 1.0.0 and 1.2.0.', 'Was already false and still is.', 'Was false. True in 1.1.0.', 'Was false. True by 1.3.0.', "Could not run on 1.0.0. We don't know.", "Could not run on 1.2.0. We don't know."])
   assert.equal(found.headline, 'This update breaks 2 of your 8 lines.')
   const head = (...lines) => updated(lines).headline
   assert.equal(head('ob'), 'This update breaks your line.')
@@ -152,9 +152,9 @@ test('update lines and headlines', () => {
   assert.equal(head('no', 'on', 'bb'), "We can't say. 2 of your 3 lines could not run.")
   assert.equal(head('oo', 'bb', 'bo'), '1 of your 3 lines was already false on your version.')
   assert.equal(head('bb', 'bb'), '2 of your 2 lines were already false on your version.')
-  // "true again" would claim the line was true once. Nobody checked that.
-  assert.equal(head('bo'), 'Nothing you wrote breaks. We only checked your 1 line.')
-  assert.equal(head('bo', 'oo'), 'Nothing you wrote breaks. We only checked your 2 lines.')
+  assert.equal(head('bo'), 'This update makes your line true.')
+  assert.equal(head('bo', 'oo', 'oo'), 'Nothing breaks. 1 of your 3 lines becomes true.')
+  assert.equal(head('bo', 'bo', 'oo'), 'Nothing breaks. 2 of your 3 lines become true.')
   assert.deepEqual(updated(['oo'], { left: 2 }).notes, ['2 test releases were left out.'])
   assert.deepEqual(updated(['oo']).facts, ['3 releases checked in 1.0 seconds.'])
   assert.equal(words.UPDATE.missing('9.9.9'), 'npm has no 9.9.9 of this package.')
@@ -252,7 +252,14 @@ test('a file we cannot read and an import in a line', () => {
 })
 
 test('the first visitor words', () => {
-  assert.equal(words.EMPTY, 'Fill in the package and the line first.')
+  assert.deepEqual(words.EMPTY, { line: 'Fill in the package and the line first.', code: 'Fill in the package and your code first.', have: 'Fill in the version you have first.' })
   assert.equal(words.UPDATE.newest, 'You already have the newest one.')
   assert.equal(words.PROJECT.states.healthy, 'This bug is not in it.')
+})
+
+test('what is said when the second run did not finish', () => {
+  assert.equal(words.unsure('stopped', null, 5, 5), 'Stopped while we ran it again to be sure. So we claim nothing yet.')
+  assert.equal(words.unsure('paused', 'network', 5, 5), 'The connection stopped while we ran it again to be sure. So we claim nothing yet.')
+  assert.equal(words.unsure('paused', 'busy', 5, 5), 'jsDelivr asks us to slow down. We stopped after 5 of 5 releases.')
+  assert.equal(words.AGAIN.slow, "We can't say. A release was too slow the second time.")
 })

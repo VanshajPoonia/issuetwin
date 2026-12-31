@@ -15,7 +15,8 @@ export default async function ({ browser, check }) {
       release: async (pkg, v) => {
         times[v] = (times[v] ?? 0) + 1
         const got = await answer(Number(v.split('.')[2]), times[v])
-        return got === 'hang' ? new Promise(() => {}) : gives(got)
+        if (got === 'loop') return "export default Object.defineProperty(() => 1, 'v', { get() { for (;;) {} } })"
+        return got === 'hang' ? new Promise(() => {}) : got === null ? null : gives(got)
       }
     })
     const { page } = await open(context)
@@ -48,7 +49,7 @@ export default async function ({ browser, check }) {
     await page.waitForTimeout(500)
     await page.click('#lifeGo')
     await settled(page)
-    assert.equal(await text(page, '#lifeSay'), 'Stopped after 5 of 5 releases. What you see is only that part.')
+    assert.equal(await text(page, '#lifeSay'), 'Stopped while we ran it again to be sure. So we claim nothing yet.')
     assert.equal(await text(page, '#lifeGo'), 'Run the rest')
     await noCopy(page, '#lifeBody')
     await page.click('#lifeGo')
@@ -126,5 +127,42 @@ export default async function ({ browser, check }) {
     await settled(page)
     assert.equal(await text(page, '#lifeSay'), 'Leave the import out. The package is already there as m.')
     await context.close()
+  })
+
+  await check('the connection or the clock gives up only in the second run', async () => {
+    for (const [second, said] of [[null, 'The connection stopped while we ran it again to be sure. So we claim nothing yet.'], ['loop', "We can't say. A release was too slow the second time."]]) {
+      const { context, page } = await setup((n, time) => time > 1 && n === 4 ? second : n >= 2)
+      await press(page, 'm.v')
+      assert.equal(await text(page, '#lifeSay'), said)
+      assert.doesNotMatch(await text(page, '#lifeBody'), /checked in|lived/)
+      await noCopy(page, '#lifeBody')
+      await context.close()
+    }
+  })
+
+  await check('update: stopped or too slow in the second run', async () => {
+    const press = async page => {
+      await page.click('nav a[data-see="update"]')
+      await page.fill('#updatePkg', 'jar')
+      await page.fill('#updateFrom', '1.0.0')
+      await page.fill('#updateLines textarea', 'm.v')
+      await page.click('#updateGo')
+    }
+    const slow = await setup((n, time) => time > 1 && n === 7 ? 'loop' : n < 2, 8)
+    await press(slow.page)
+    await settled(slow.page, '#updateGo')
+    assert.equal(await text(slow.page, '#updateSay'), "We can't say. A release was too slow the second time.")
+    assert.equal(await slow.page.locator('#updateBody strong').count(), 0)
+    await noCopy(slow.page, '#updateBody')
+    await slow.context.close()
+
+    const held = await setup((n, time) => time > 1 && n === 7 ? 'hang' : n < 2, 8)
+    await press(held.page)
+    for (let i = 0; i < 100 && held.times['1.0.7'] !== 2; i++) await held.page.waitForTimeout(100)
+    await held.page.waitForTimeout(500)
+    await held.page.click('#updateGo')
+    await settled(held.page, '#updateGo')
+    assert.equal(await text(held.page, '#updateSay'), 'Stopped while we ran it again to be sure. So we claim nothing yet.')
+    await held.context.close()
   })
 }

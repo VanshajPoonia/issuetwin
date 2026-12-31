@@ -75,8 +75,7 @@ async function ready(signal) {
   say.textContent = need.textContent = ''
   const empty = !name ? pkg : !have ? from : !sources.length ? areas()[0] : null
   if (empty) {
-    // With only the version you have left out, the sentence would not be true.
-    if (!name || !sources.length) need.textContent = words.EMPTY
+    need.textContent = !name || !sources.length ? words.EMPTY.line : words.EMPTY.have
     return empty.focus()
   }
   const lines = sources.map(source => ({ source, ...prepare(source, name, true) }))
@@ -118,11 +117,11 @@ const again = ({ rows }) => [...new Set([rows[0], rows.at(-1), rows[update(rows)
 const card = (line, ...said) => el('li', {}, el('pre', {}, line.source), ...said,
   jarList(line.rows.filter(r => r.state !== 'wait').map(jar)), reasons(line.rows))
 
-// The code changes by itself, so there is no verdict and nothing to copy.
-function showRandom(job) {
-  say.textContent = words.RANDOM
+// The second run did not bear the first one out, so there is no verdict and nothing to copy.
+function showUnsure(job, headline, said = []) {
+  say.textContent = headline
   key.hidden = false
-  body.replaceChildren(notes([words.NOTE.random]), el('ol', { className: 'cards' }, ...job.lines.map(line => card(line))), key)
+  body.replaceChildren(...[notes(said), el('ol', { className: 'cards' }, ...job.lines.map(line => card(line))), key].filter(Boolean))
 }
 
 function show(job) {
@@ -170,20 +169,25 @@ async function run(signal) {
     }
     if (end.end !== 'done') break
   }
-  let differs = false
+  let checking = false, differs = false, slow = false
   for (const line of job.lines) {
     if (end.end !== 'done') break
+    checking = true
     end = await recheck({ pkg: job.pkg, kind: 'line', code: line.code, want: 'true' }, again(line), signal)
     differs ||= end.differs
+    slow ||= end.slow
   }
   job.ms += performance.now() - started
   if (signal.reason === 'replaced') return
 
-  if (end.end === 'done') return differs ? showRandom(job) : show(job)
+  if (end.end === 'done') {
+    if (differs) return showUnsure(job, words.RANDOM, [words.NOTE.random])
+    return slow ? showUnsure(job, words.AGAIN.slow) : show(job)
+  }
   body.replaceChildren()
   if (end.end === 'typo') { say.textContent = words.typo(end.msg); return }
-  say.textContent = words.partial(end.end, end.why, done(), planned.size)
-  if (end.why === 'noBox') return
+  say.textContent = (checking ? words.unsure : words.partial)(end.end, end.why, done(), planned.size)
+  if (end.why === 'noBox' && !checking) return
   resume = job
   return words.BUTTON.rest
 }

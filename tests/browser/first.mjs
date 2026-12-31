@@ -88,6 +88,19 @@ export default async function ({ browser, check }) {
     })
   }
 
+  await check('a headline at the bottom edge scrolls up when its jars are below', async () => {
+    const { context, page } = await setup({ viewport: { width: 1280, height: 900 } })
+    await page.fill('#lifePkg', 'jar')
+    await page.fill('#lifeLine', 'm()')
+    await press(page, 'wide')
+    await settled(page)
+    await page.waitForTimeout(800)
+    const jar = await page.locator('#lifeBody .jars li').first().boundingBox(), end = await headline(page, 'life')
+    assert.ok(end.inView && jar.y + jar.height <= 900, `headline at ${end.top}, first jars end at ${Math.round(jar.y + jar.height)}`)
+    await context.close()
+    return `headline at ${end.top}`
+  })
+
   await check('with reduced motion the scroll is not smooth', async () => {
     const { context, page } = await setup({ ...SIZES.phone, reducedMotion: 'reduce' }, 6)
     await page.fill('#lifePkg', 'jar')
@@ -114,7 +127,11 @@ export default async function ({ browser, check }) {
     await page.fill('#updatePkg', 'jar')
     await page.fill('#updateLines textarea', 'm()')
     await page.click('#updateGo')
-    assert.deepEqual([await text(page, '#update .bar [role="alert"]'), await focused()], ['', 'updateFrom'], 'the sentence would not be true here')
+    assert.deepEqual([await text(page, '#update .bar [role="alert"]'), await focused()], ['Fill in the version you have first.', 'updateFrom'])
+    await page.click('nav a[data-see="life"]')
+    await page.check('input[value="changes"]')
+    await page.click('#lifeGo')
+    assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], ['Fill in the package and your code first.', 'lifeCode'])
     await context.close()
   })
 

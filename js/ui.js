@@ -3,7 +3,7 @@ import { startRun } from './engine.js'
 import { write } from './link.js'
 import { answer } from './story.js'
 import { draw } from './picture.js'
-import { AFTER, BUTTON, jarText, couldNot, issueText, runOn } from './words.js'
+import { AFTER, BUTTON, REASON, jarText, couldNot, issueText, runOn } from './words.js'
 
 export function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props)
@@ -58,18 +58,20 @@ export function inBox(job, signal) {
   return run.finished
 }
 
-// Releases once more, to find answers that change by themselves. differs counts only when that run ended done.
+// Releases once more, to find answers that change by themselves. differs and slow count only when that run ended done.
+// A release that ran out of time gave no second answer, so it does not count as a different one.
 export async function recheck(job, before, signal) {
   const rows = before.map(r => ({ v: r.v, state: 'wait' }))
   const end = await inBox({ ...job, rows, onRow: (i, result) => Object.assign(rows[i], result), onCount: () => {} }, signal)
-  return { ...end, differs: end.end === 'done' && rows.some((r, i) => answer(r) !== answer(before[i])) }
+  const late = rows.map(r => r.why === REASON.slow || r.why === REASON.slowLoad), done = end.end === 'done'
+  return { ...end, differs: done && rows.some((r, i) => !late[i] && answer(r) !== answer(before[i])), slow: done && late.includes(true) }
 }
 
-// The headline comes just under the top when it is not fully in view. A bar that sticks takes the bottom.
+// The headline comes just under the top unless it and the first jars are in view. A bar that sticks takes the bottom.
 export function reveal(node) {
-  const bar = node.closest('section').querySelector('.bar'), box = node.getBoundingClientRect()
+  const section = node.closest('section'), bar = section.querySelector('.bar'), last = section.querySelector('.results .jars li') ?? node
   const floor = innerHeight - (getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0)
-  if (box.top >= 0 && box.bottom <= floor) return
+  if (node.getBoundingClientRect().top >= 0 && last.getBoundingClientRect().bottom <= floor) return
   node.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
 }
 

@@ -16,7 +16,12 @@ export const CUT = 'The output is longer than we show.'
 export const RANDOM = 'This code gives a different answer each time.'
 export const NOTHING = 'Nothing printed'
 export const RUNNING = 'Opening the jars'
-export const EMPTY = 'Fill in the package and the line first.'
+export const EMPTY = { line: 'Fill in the package and the line first.', code: 'Fill in the package and your code first.', have: 'Fill in the version you have first.' }
+export const AGAIN = {
+  stopped: 'Stopped while we ran it again to be sure. So we claim nothing yet.',
+  network: 'The connection stopped while we ran it again to be sure. So we claim nothing yet.',
+  slow: "We can't say. A release was too slow the second time."
+}
 export const BUTTON = { stop: 'Stop', rest: 'Run the rest' }
 export const ERROR = {
   unknown: name => `npm does not know “${name}”.`,
@@ -37,6 +42,9 @@ export function partial(end, why, done, total) {
   if (why === 'busy') return `jsDelivr asks us to slow down. We stopped after ${done} of ${total} releases.`
   return `${why === 'network' ? 'The connection stopped' : 'Stopped'} after ${done} of ${total} releases. What you see is only that part.`
 }
+
+// The second run did not finish. A busy jsDelivr keeps its own sentence.
+export const unsure = (end, why, done, total) => why === 'busy' ? partial(end, why, done, total) : AGAIN[why === 'network' ? 'network' : 'stopped']
 
 export const typo = msg => {
   const what = String(msg ?? '').replace(/^SyntaxError: /, '')
@@ -188,24 +196,24 @@ function verdict(rows) {
   if (found.verdict === 'unknown') return `Could not run on ${v(rows[0].state === 'ok' || rows[0].state === 'bug' ? rows.length - 1 : 0)}. We don't know.`
   if (found.verdict === 'same') return 'Still true.'
   if (found.verdict === 'stillFalse') return 'Was already false and still is.'
-  if (found.verdict === 'fixed') return `Was false. True again ${found.sure ? 'in' : 'by'} ${v(found.at)}.`
+  if (found.verdict === 'fixed') return `Was false. True ${found.sure ? 'in' : 'by'} ${v(found.at)}.`
   return found.sure ? `Breaks in ${v(found.at)}.` : `Breaks between ${v(found.after)} and ${v(found.at)}.`
 }
 
 // Breaks lead, then what we could not run, then what was already false.
 function judged(kinds) {
   const n = kinds.length, count = kind => kinds.filter(k => k === kind).length
-  const breaks = count('breaks'), unknown = count('unknown'), was = count('stillFalse')
-  // A line that only got true: nobody checked that it was true before, so "true again" is not said.
-  if (!breaks && !unknown && !was && count('fixed')) return `Nothing you wrote breaks. We only checked your ${plural(n, 'line')}.`
+  const breaks = count('breaks'), unknown = count('unknown'), was = count('stillFalse'), fixed = count('fixed')
   if (n === 1) {
     if (breaks) return 'This update breaks your line.'
     if (unknown) return "We can't say. Your line could not run."
-    return was ? 'Your line was already false on your version.' : 'Your line stays true. We checked only this one.'
+    if (was) return 'Your line was already false on your version.'
+    return fixed ? 'This update makes your line true.' : 'Your line stays true. We checked only this one.'
   }
   if (breaks) return `This update breaks ${breaks} of your ${n} lines.`
   if (unknown) return `We can't say. ${unknown} of your ${n} lines could not run.`
   if (was) return `${was} of your ${n} lines ${was === 1 ? 'was' : 'were'} already false on your version.`
+  if (fixed) return `Nothing breaks. ${fixed} of your ${n} lines ${fixed === 1 ? 'becomes' : 'become'} true.`
   return `All ${n} lines stay true. We checked only these.`
 }
 

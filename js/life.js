@@ -91,8 +91,7 @@ async function ready(signal) {
   body.replaceChildren()
   say.textContent = need.textContent = ''
   if (!name || !source) {
-    // Where the code goes there is no line to ask for.
-    if (how === 'true') need.textContent = words.EMPTY
+    need.textContent = how === 'true' ? words.EMPTY.line : words.EMPTY.code
     return (name ? area : pkg).focus()
   }
   const made = prepare(source, name, how === 'true')
@@ -144,10 +143,10 @@ function show(job, lists) {
   arrange(body, [...found.lines.length ? [...jars, ...parts] : [...parts, ...jars], KEYS.true, reasons(job.rows), buttons])
 }
 
-// The code changes by itself, so there is no story and nothing to copy.
-function showRandom(job, lists) {
-  say.textContent = words.RANDOM
-  arrange(body, [notes([words.NOTE.random]), ...lists, job.way === 'true' ? KEYS.true : null, reasons(job.rows)])
+// The second run did not bear the first one out, so there is no story and nothing to copy.
+function showUnsure(job, lists, headline, said = []) {
+  say.textContent = headline
+  arrange(body, [notes(said), ...lists, job.way === 'true' ? KEYS.true : null, reasons(job.rows)])
 }
 
 async function run(signal) {
@@ -172,14 +171,19 @@ async function run(signal) {
     onCount: (n, total) => { done = n; bar.value = n; count.textContent = words.progress(n, total) }
   }, signal)
   // No claim until the answers that matter came out the same a second time.
-  if (end.end === 'done') end = await recheck(box, doubtful(job.groups.map(g => g.rows)), signal)
+  const again = end.end === 'done'
+  if (again) end = await recheck(box, doubtful(job.groups.map(g => g.rows)), signal)
   job.ms += performance.now() - started
   if (signal.reason === 'replaced') return
 
-  if (end.end === 'done') return end.differs ? showRandom(job, lists) : job.way === 'true' ? show(job, lists) : showChanges(job, lists, jars)
+  if (end.end === 'done') {
+    if (end.differs) return showUnsure(job, lists, words.RANDOM, [words.NOTE.random])
+    if (end.slow) return showUnsure(job, lists, words.AGAIN.slow)
+    return job.way === 'true' ? show(job, lists) : showChanges(job, lists, jars)
+  }
   if (end.end === 'typo') { say.textContent = words.typo(end.msg); body.replaceChildren(); return }
-  say.textContent = words.partial(end.end, end.why, done, rows.length)
-  if (end.why === 'noBox') { body.replaceChildren(); return }
+  say.textContent = (again ? words.unsure : words.partial)(end.end, end.why, done, rows.length)
+  if (end.why === 'noBox' && !again) { body.replaceChildren(); return }
   resume = job
   arrange(body, [...lists, key])
   return words.BUTTON.rest

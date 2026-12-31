@@ -27,6 +27,7 @@ Your code runs in a sandboxed frame with no origin. Each release gets a fresh wo
 - Code can lie about its own result.
 - It can use a lot of memory for 2 seconds. The package itself gets up to 20 seconds to load.
 - Releases of one run can hear each other through `BroadcastChannel`. This only matters if the pasted code listens. Such code could lie about its result anyway.
+- Code which gives the same answer twice by chance still gets a story.
 
 Only run code you have read.
 
