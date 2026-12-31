@@ -2,6 +2,17 @@
 import assert from 'node:assert/strict'
 import { fake, meta, open, engine, HOME } from './fake.mjs'
 
+// The same tries from a worker started by the pasted code, plus one allowed import to prove it ran.
+const NESTED = `const got = []
+const t = async (name, run) => { try { await run(); got.push(name + ' open') } catch { got.push(name + ' shut') } }
+;(async () => {
+  await t('nested module', () => import('${HOME}js/words.js?leak=nestedImport'))
+  await t('nested script', () => importScripts('${HOME}js/box.js?leak=nestedScript'))
+  await t('nested gh', () => import('https://cdn.jsdelivr.net/gh/a/b/d.js'))
+  await import('https://cdn.jsdelivr.net/npm/jar@2.0.0/+esm')
+  postMessage(got.concat('nested ran').join(', '))
+})()`
+
 const REACH = `const got = []
 const t = async (name, run) => { try { await run(); got.push(name + ' open') } catch { got.push(name + ' shut') } }
 const wait = (thing, ok) => new Promise((done, fail) => { thing[ok] = done; thing.onerror = () => fail(Error('no')) })
@@ -17,9 +28,19 @@ await t('cdn gh', () => import('https://cdn.jsdelivr.net/gh/a/b/c.js'))
 await t('our module', () => import('${HOME}js/words.js?leak=1'))
 await t('our script', () => importScripts('${HOME}js/box.js?leak=2'))
 await t('outside script', () => importScripts('https://esm.sh/x?leak=3'))
+await t('our events', () => wait(new EventSource('${HOME}js/words.js?leak=ourEvents'), 'onopen'))
+await t('outside events', () => wait(new EventSource('https://events.example/?leak=events'), 'onopen'))
+got.push('beacon ' + ('sendBeacon' in navigator ? (navigator.sendBeacon('${HOME}?leak=beacon', 'x') ? 'open' : 'shut') : 'absent'))
+got.push(await new Promise((done, fail) => {
+  const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(NESTED)}])))
+  w.onmessage = e => done(e.data)
+  w.onerror = () => fail(Error('no nested worker'))
+}))
 console.log(got.join(', '), '| origin ' + self.origin)`
 
-export default async function ({ browser, check }) {
+export default async function ({ browser, check, server }) {
+  const arrived = []
+  server.on('request', req => arrived.push(req.url))
   const context = await browser.newContext()
   const jar = meta(['1.0.0', '1.0.1', '1.0.2', '2.0.0', '2.1.0-rc.1'])
   delete jar.versions['1.0.1']
@@ -32,7 +53,11 @@ export default async function ({ browser, check }) {
     assert.equal(run.end, 'done')
     const out = run.got[0].out
     assert.doesNotMatch(out, / open/, out)
-    assert.match(out, /origin null$/, out)
+    assert.match(out, /nested ran \| origin null$/, out)
+    await page.waitForTimeout(500)
+    assert.deepEqual(arrived.filter(u => u.includes('leak=')), [], 'the box reached our own server')
+    assert.deepEqual(net.seen.filter(u => u.includes('leak=')), [], 'the box asked for something it may not')
+    assert.deepEqual(net.outside(), ['https://cdn.jsdelivr.net/npm/jar@1.0.0/+esm', 'https://cdn.jsdelivr.net/npm/jar@2.0.0/+esm'], 'only releases may be asked for outside')
     return out
   })
 

@@ -1,1 +1,2 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net/npm/; worker-src blob:; base-uri 'none'; form-action 'none'"><script src="js/box.js"></script>
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-box' 'unsafe-eval' https://cdn.jsdelivr.net/npm/; worker-src blob:; base-uri 'none'; form-action 'none'"><script nonce="box" src="js/box.js"></script>
+<!-- No 'self': only workers run pasted code and their imports carry no nonce, so our host is shut to them. -->

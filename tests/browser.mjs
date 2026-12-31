@@ -23,7 +23,7 @@ try {
         console.log(`FAIL ${name}: ${title}\n     ${String(e.message).split('\n').slice(0, 12).join('\n     ')}`)
       }
     }
-    await part({ browser, check }).catch(e => { failed++; console.log(`FAIL ${name}: stopped\n     ${e.stack}`) })
+    await part({ browser, check, server }).catch(e => { failed++; console.log(`FAIL ${name}: stopped\n     ${e.stack}`) })
     console.log(`     ${name} took ${((Date.now() - started) / 1000).toFixed(1)} s`)
   }))
 } finally {
