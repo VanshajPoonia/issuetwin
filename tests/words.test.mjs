@@ -159,3 +159,19 @@ test('the copy text', () => {
   assert.equal(words.lineNumber(0, 'Still true.'), 'Line 1: Still true.')
   assert.equal(words.LINK.bad, 'This link is broken.')
 })
+
+const hit = (state, id = 'a', name = 'lodash') => ({ state, name, entry: { id } })
+const project = (hits, options = {}) => words.projectWords({ found: hits, hits, bugs: 3, skipped: 0, ...options })
+
+test('the project sentences', () => {
+  assert.equal(project([hit('lives')]).headline, '1 known bug lives in your project.')
+  assert.equal(project([hit('lives'), hit('lives'), hit('lives', 'b', 'dayjs')]).headline, '2 known bugs live in your project.')
+  assert.equal(project([hit('mayLive'), hit('healthy', 'b')]).headline, '1 known bug may live in your project.')
+  assert.equal(project([hit('notChecked')]).headline, "We can't say for 1 known bug. Read what we found.")
+  assert.equal(project([hit('healthy')]).headline, 'None of our 3 bugs was found. That does not mean your project is safe.')
+  const found = Array.from({ length: 812 }, (_, i) => ({ name: `p${i}` }))
+  assert.deepEqual(project([hit('lives', 'a', 'p1'), hit('lives', 'b', 'p2'), hit('lives', 'c', 'p3')], { found }).facts, ['We read 812 packages. We have bugs for 3 of them and know nothing about the rest.'])
+  assert.equal(project([], { skipped: 2 }).facts[1], 'We could not read 2 entries.')
+  for (const text of [...Object.values(words.PROJECT.states), words.PROJECT.noList, words.PROJECT.checkedOn('2026-12-31')]) plain(text, 'project')
+  assert.equal(words.PROJECT.checkedOn('2026-12-31'), 'Checked on 31 December 2026')
+})

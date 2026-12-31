@@ -217,3 +217,36 @@ export function issueText({ headline, lines = [], parts = [], facts, notes, code
     link
   ].filter(Boolean).join('\n\n')
 }
+
+const CANNOT_READ = 'We can read package.json, package-lock.json, yarn.lock and pnpm-lock.yaml.'
+export const PROJECT = {
+  states: {
+    lives: 'The bug is alive in it.',
+    mayLive: 'Your file allows releases with the bug. Paste the lockfile to know.',
+    listed: 'Our line passes here, but the report still lists this release. Read it.',
+    unknown: "Our line can't run on it. Read the report.",
+    notChecked: 'Newer than our list, or not checked yet.',
+    healthy: 'Healthy.'
+  },
+  problems: { empty: CANNOT_READ, unknown: CANNOT_READ, broken: 'This file is cut off or broken.', tooBig: 'This file is too big. We read up to 10 MB.' },
+  noList: 'We could not load our list. Reload the page.',
+  report: 'The report',
+  here: 'Run it here',
+  checkedOn: date => `Checked on ${day(date)}`
+}
+
+// The headline never says none was found while a package we list could not be judged.
+export function projectWords({ found, hits, bugs, skipped }) {
+  const of = (...states) => new Set(hits.filter(h => states.includes(h.state)).map(h => h.entry.id)).size
+  const lives = of('lives'), may = of('mayLive'), open = of('listed', 'unknown', 'notChecked')
+  const headline = lives ? `${plural(lives, 'known bug')} ${lives === 1 ? 'lives' : 'live'} in your project.`
+    : may ? `${plural(may, 'known bug')} may live in your project.`
+      : open ? `We can't say for ${plural(open, 'known bug')}. Read what we found.`
+        : `None of our ${bugs} bugs was found. That does not mean your project is safe.`
+  const listed = new Set(hits.map(h => h.name)).size
+  const facts = [
+    `We read ${plural(new Set(found.map(f => f.name)).size, 'package')}. We have bugs for ${listed} of them and know nothing about the rest.`,
+    skipped > 0 && `We could not read ${skipped} ${skipped === 1 ? 'entry' : 'entries'}.`
+  ].filter(Boolean)
+  return { headline, facts }
+}

@@ -96,6 +96,19 @@
   <section id="project" hidden>
     <h1 tabindex="-1">Which known bugs live in my project?</h1>
     <p class="lead">Paste your lockfile or package.json. It stays on this device.</p>
+    <p class="banner" hidden></p>
+    <form id="projectForm" novalidate>
+      <p>Our list is small. It holds 3 bugs in lodash, minimist and dayjs.</p>
+      <label class="sr" for="projectText">Lockfile or package.json</label>
+      <textarea id="projectText" class="paste" autocapitalize="off" spellcheck="false"></textarea>
+      <div><button type="button" class="quiet" id="projectChoose">Choose a file</button></div>
+      <input type="file" id="projectFile" hidden>
+    </form>
+    <div class="bar"><button class="main" type="submit" form="projectForm">Look for bugs</button></div>
+    <div class="results">
+      <p class="say" role="status" id="projectSay"></p>
+      <div class="results" id="projectBody"></div>
+    </div>
   </section>
 </main>
 <footer><p>Works for npm packages that run in a browser. Your code runs in a closed box on this device. We don't see it. Release code comes from jsDelivr and dates come from npm, so both see which package you ask for. A package can bring other packages along, and those are always the newest fitting ones.</p></footer>

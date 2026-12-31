@@ -1,0 +1,6 @@
+{
+  "name": "sample",
+  "dependencies": { "lodash": "^4.17.15", "aliased": "npm:minimist@~1.2.0", "local": "workspace:*", "__proto__": "1.0.0" },
+  "devDependencies": { "@scope/tool": "2.0.0" },
+  "optionalDependencies": { "dayjs": "1.5.20" }
+}

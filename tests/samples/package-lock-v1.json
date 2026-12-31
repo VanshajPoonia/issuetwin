@@ -1,0 +1,9 @@
+{
+  "name": "sample", "lockfileVersion": 1,
+  "dependencies": {
+    "lodash": { "version": "4.17.15" },
+    "aliased": { "version": "npm:minimist@1.2.0" },
+    "a": { "version": "1.0.0", "dependencies": { "lodash": { "version": "4.17.21" } } },
+    "fromgit": { "version": "git+ssh://git@github.com/a/b.git#1234" }
+  }
+}

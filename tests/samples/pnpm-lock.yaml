@@ -1,0 +1,30 @@
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      lodash:
+        specifier: ^4.17.15
+        version: 4.17.15
+
+packages:
+
+  '@scope/tool@2.0.0':
+    resolution: {integrity: sha512-x}
+
+  lodash@4.17.15:
+    resolution: {integrity: sha512-x}
+
+  minimist@1.2.0:
+    resolution: {integrity: sha512-x}
+
+snapshots:
+
+  '@scope/tool@2.0.0': {}
+
+  lodash@4.17.15: {}
+
+  minimist@1.2.0(@scope/tool@2.0.0):
+    dependencies:
+      lodash: 4.17.15

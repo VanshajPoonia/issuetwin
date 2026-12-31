@@ -1,0 +1,16 @@
+lockfileVersion: 5.4
+
+dependencies:
+  lodash: 4.17.15
+
+packages:
+
+  /@scope/tool/2.0.0:
+    resolution: {integrity: sha512-x}
+    dev: true
+
+  /lodash/4.17.15:
+    resolution: {integrity: sha512-x}
+
+  /minimist/1.2.0_@scope+tool@2.0.0:
+    resolution: {integrity: sha512-x}
