@@ -62,12 +62,15 @@
       </div>
     </form>
     <div class="bar"><p class="need" role="alert" id="lifeNeed"></p><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it</button></div>
-    <div class="results">
-      <p class="say" role="status" id="lifeSay"></p>
-      <div class="results" id="lifeBody"></div>
+    <div class="shelf">
+      <div class="results">
+        <p class="say" role="status" id="lifeSay"></p>
+        <div class="results" id="lifeBody"></div>
+      </div>
+      <p class="key" id="lifeKey" hidden>A beetle means the line failed. An empty jar is healthy. A dashed jar could not run, so we don't know.</p>
+      <p class="key" id="changeKey" hidden>Jars with the same letter gave the same answer. We don't say which one is right.</p>
+      <div class="sample" id="lifeSample"></div>
     </div>
-    <p class="key" id="lifeKey" hidden>A beetle means the line failed. An empty jar is healthy. A dashed jar could not run, so we don't know.</p>
-    <p class="key" id="changeKey" hidden>Jars with the same letter gave the same answer. We don't say which one is right.</p>
   </section>
 
   <section id="update" hidden>
@@ -93,11 +96,14 @@
       <div><button type="button" class="quiet" id="updateAdd">Add a line</button></div>
     </form>
     <div class="bar"><p class="need" role="alert" id="updateNeed"></p><button class="main" type="submit" form="updateForm" id="updateGo">Check the update</button></div>
-    <div class="results">
-      <p class="say" role="status" id="updateSay"></p>
-      <div class="results" id="updateBody"></div>
+    <div class="shelf">
+      <div class="results">
+        <p class="say" role="status" id="updateSay"></p>
+        <div class="results" id="updateBody"></div>
+      </div>
+      <p class="key" id="updateKey" hidden>A beetle means the line failed. An empty jar is healthy. A dashed jar could not run, so we don't know.</p>
+      <div class="sample" id="updateSample"></div>
     </div>
-    <p class="key" id="updateKey" hidden>A beetle means the line failed. An empty jar is healthy. A dashed jar could not run, so we don't know.</p>
   </section>
 
   <section id="project" hidden>
@@ -112,9 +118,12 @@
       <input type="file" id="projectFile" hidden>
     </form>
     <div class="bar"><button class="main" type="submit" form="projectForm">Look for bugs</button></div>
-    <div class="results">
-      <p class="say" role="status" id="projectSay"></p>
-      <div class="results" id="projectBody"></div>
+    <div class="shelf">
+      <div class="results">
+        <p class="say" role="status" id="projectSay"></p>
+        <div class="results" id="projectBody"></div>
+      </div>
+      <div class="sample" id="projectSample"></div>
     </div>
   </section>
 </main>

@@ -1,92 +1,154 @@
-/* Four colours only: ground, bug, glass, paper */
-:root { --ground: #2B1330; --bug: #FF5B2E; --glass: #BFF2DE; --paper: #FFF8EF; --mono: ui-monospace, Menlo, monospace }
+/* Four colours: ground, bug, glass, paper. The rest are mixes of them. */
+:root {
+  --ground: #2B1330; --bug: #FF5B2E; --glass: #BFF2DE; --paper: #FFF8EF;
+  --field: color-mix(in srgb, var(--ground) 7%, var(--paper));
+  --rule: color-mix(in srgb, var(--ground) 24%, var(--paper));
+  --plank: color-mix(in srgb, var(--glass) 42%, var(--ground));
+  --code: color-mix(in srgb, var(--paper) 9%, var(--ground));
+  --round: 2px;
+  --pad: 28px;
+  --mono: ui-monospace, Menlo, monospace;
+}
 @font-face { font-family: Onest; src: url(../fonts/onest.woff2) format("woff2"); font-weight: 100 900 }
 * { box-sizing: border-box; margin: 0 }
-body { background: var(--ground); color: var(--paper); font: 17px/1.5 Onest, system-ui, sans-serif }
+html { scrollbar-color: var(--plank) var(--ground) }
+body { background: var(--ground); color: var(--paper); font: 17px/1.5 Onest, system-ui, sans-serif; accent-color: var(--bug) }
 [hidden] { display: none !important }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-a { color: var(--glass) }
+::selection { background: var(--glass); color: var(--ground) }
+a { color: var(--glass); text-decoration-thickness: 2px; text-underline-offset: 4px }
 :focus-visible { outline: 3px solid var(--glass); outline-offset: 3px }
 
-header, main, footer { max-width: 1080px; margin: 0 auto; padding-inline: 24px }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 24px }
+header, main, footer { max-width: 1280px; margin: 0 auto; padding-inline: 32px }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-top: 20px }
 .logo { display: block; height: 38px; width: auto }
-nav { display: flex; flex-wrap: wrap; gap: 6px }
-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; color: var(--paper); text-decoration: none; font-weight: 600 }
-nav a[aria-current="page"] { background: var(--glass); color: var(--ground) }
-main { padding-bottom: 48px }
-h1 { font-size: clamp(36px, 6vw, 68px); line-height: 1.04; letter-spacing: -.03em; margin: 36px 0 14px; text-wrap: balance }
-.lead { max-width: 56ch; font-size: 19px; margin-bottom: 24px }
-footer { padding-block: 24px 48px; font-size: 15px }
-footer p { max-width: 66ch }
+nav { display: flex; flex-wrap: wrap; gap: 0 28px }
+nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper); text-decoration: none; font-weight: 600; box-shadow: inset 0 0 var(--glass); transition: box-shadow 160ms ease-out }
+nav a:hover { box-shadow: inset 0 -2px var(--plank) }
+nav a[aria-current="page"] { box-shadow: inset 0 -4px var(--bug) }
+h1 { font-size: 52px; font-weight: 800; line-height: 1.04; letter-spacing: -.035em; margin: 36px 0 10px; text-wrap: balance }
+h1:focus-visible { outline: 0 }
+.lead { max-width: 60ch; font-size: 19px; margin-bottom: 28px }
+.banner { margin-bottom: 20px; padding: 12px 16px; background: var(--glass); color: var(--ground); font-weight: 600 }
+footer { padding-block: 56px 48px; font-size: 15px }
+footer p { max-width: 72ch }
 
-form, .fields { display: flex; flex-direction: column; gap: 16px; max-width: 760px }
-.pair { display: flex; flex-wrap: wrap; gap: 12px }
-.pair > * { flex: 1 1 200px }
-label, legend { font-weight: 600; font-size: 15px }
+/* The report: one sheet of paper that holds the form and its button. */
+form, .bar { background: var(--paper); color: var(--ground) }
+form { display: flex; flex-direction: column; gap: 20px; padding: var(--pad); border-radius: var(--round) var(--round) 0 0 }
+.bar { padding: 0 var(--pad) var(--pad); border-radius: 0 0 var(--round) var(--round) }
+form :focus-visible, .bar :focus-visible { outline-color: var(--ground) }
+form :is(input, select, textarea):focus-visible { outline: 2px solid var(--ground); outline-offset: 0; border-color: var(--bug) }
+.fields { display: flex; flex-direction: column; gap: 20px }
+.pair { display: flex; flex-wrap: wrap; gap: 20px 12px }
+.pair > * { flex: 1 1 150px }
+.pair > :has(select) { flex: 1 0 216px }
+label, legend, .examples p { font-weight: 600; font-size: 15px }
 .field { display: flex; flex-direction: column; gap: 6px }
-input[type="text"], select, textarea { font: 16px var(--mono); background: var(--paper); color: var(--ground); border: 0; border-radius: 10px; padding: 12px 14px; min-height: 48px; width: 100% }
-select { font-family: Onest, system-ui, sans-serif }
-textarea { line-height: 1.5; field-sizing: content; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere }
-textarea.paste { field-sizing: fixed; height: 180px }
 .help { font-size: 14px; font-weight: 400 }
-fieldset { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 24px }
-fieldset label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px }
-input[type="radio"] { width: 20px; height: 20px; accent-color: var(--bug) }
+.fields + .help { margin-top: -14px }
+input[type="text"], select, textarea { font: 16px var(--mono); background-color: var(--field); color: var(--ground); caret-color: var(--bug); border: 0; border-bottom: 2px solid var(--ground); border-radius: 0; padding: 11px 12px; min-height: 48px; width: 100% }
+select { appearance: none; font-family: Onest, system-ui, sans-serif; padding-right: 34px; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%232B1330' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center }
+textarea { line-height: 1.5; field-sizing: content; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere }
+textarea.paste { field-sizing: fixed; height: 200px }
 
-button { font: 600 16px Onest, system-ui, sans-serif; border: 0; border-radius: 10px; cursor: pointer; min-height: 44px; padding: 10px 18px; background: var(--paper); color: var(--ground) }
-button.quiet { background: transparent; color: var(--paper); box-shadow: inset 0 0 0 1.5px var(--glass) }
-button.main { background: var(--bug); color: var(--ground); min-height: 48px; padding-inline: 28px; font-size: 17px }
-.examples, .after { display: flex; flex-wrap: wrap; gap: 10px }
-.examples p { flex-basis: 100%; font-size: 15px; font-weight: 600 }
-.bar { margin-block: 16px 0 }
-.need { margin-bottom: 8px; font-weight: 600 }
+/* Two tabs on top of the sheet. The one in front is the sheet itself. */
+fieldset { border: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0 }
+fieldset label { position: relative; display: flex; align-items: center; min-height: 60px; padding: 8px 16px 8px var(--pad); line-height: 1.25; text-wrap: balance; background: var(--glass); cursor: pointer }
+fieldset label:has(:checked) { background: var(--paper); box-shadow: inset 0 4px var(--bug) }
+fieldset label:has(:focus-visible) { outline: 3px solid var(--ground); outline-offset: -7px }
+fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+
+button { font: 600 16px Onest, system-ui, sans-serif; border: 0; border-radius: var(--round); cursor: pointer; min-height: 44px; padding: 10px 18px; background: var(--paper); color: var(--ground); transition: background-color 160ms ease-out }
+button:hover { background: var(--glass) }
+button:active { transform: translateY(1px) }
+button.main { width: 100%; min-height: 54px; background: var(--bug); font-size: 18px; font-weight: 700 }
+button.main:hover { background: color-mix(in srgb, var(--paper) 22%, var(--bug)) }
+button.quiet, .after button + button { padding-inline: 0; background: transparent; color: inherit; text-align: left; text-decoration: underline 2px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 4px }
+button.quiet:hover, .after button + button:hover { text-decoration-color: currentColor }
+.examples { display: flex; flex-direction: column }
+.examples button { border-bottom: 1px solid var(--rule); border-radius: 0 }
+.after { display: flex; flex-wrap: wrap; gap: 8px 24px }
+.need { margin-bottom: 12px; font-weight: 600 }
 .need:empty { margin: 0 }
-.banner { max-width: 760px; margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--glass) }
 
-.results { margin-top: 36px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start }
+/* The shelf: every jar stands on the plank that runs under its row. */
+.shelf { min-width: 0 }
+.results { display: flex; flex-direction: column; gap: 14px; align-items: flex-start }
 .results > * { max-width: 100% }
-.results .results { margin-top: 0; align-self: stretch }
+.results .results { align-self: stretch }
 .results .results:empty { display: none }
-.say { font-size: clamp(24px, 3.4vw, 38px); line-height: 1.15; letter-spacing: -.02em; text-wrap: balance }
-/* Room to bring the headline to the top before the results are there. */
-[data-busy] > .results { min-height: 100dvh }
-.say { scroll-margin-top: 12px }
-.say:empty { display: none }
-progress { width: 100%; max-width: 760px; height: 10px; accent-color: var(--glass) }
-.jars { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 12px 8px; align-self: stretch }
-.jars li { text-align: center; font: 12px/1.3 var(--mono); overflow-wrap: anywhere }
-.jar { position: relative; display: grid; place-items: center; width: 42px; height: 48px; margin: 10px auto 5px; border: 3px solid var(--glass); border-radius: 5px 5px 11px 11px; font: 700 18px var(--mono) }
-.jar::before { content: ""; position: absolute; top: -10px; left: 1px; right: 1px; height: 6px; border-radius: 3px; background: var(--glass) }
+.say, .told { font-weight: 700; line-height: 1.12; letter-spacing: -.025em; text-wrap: balance }
+.say { font-size: 36px; scroll-margin-top: 12px }
+.say:empty, .shelf:has(.say:not(:empty)) .sample { display: none }
+.sample { display: flex; flex-direction: column; gap: 10px }
+.sample h2 { font-size: 17px; font-weight: 600; color: var(--glass) }
+.told { font-size: 26px }
+.sample .cards { margin-top: 6px }
+progress { appearance: none; width: 100%; height: 6px; border: 0; background: var(--code) }
+progress::-webkit-progress-bar { background: var(--code) }
+progress::-webkit-progress-value { background: var(--glass) }
+progress::-moz-progress-bar { background: var(--glass) }
+.jars { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 16px 0; align-self: stretch }
+.jars li { text-align: center; font: 12px/1.3 var(--mono); overflow-wrap: anywhere; background: linear-gradient(var(--plank), var(--plank)) 0 58px / 100% 3px no-repeat }
+.jar { position: relative; display: grid; place-items: center; width: 42px; height: 48px; margin: 10px auto 9px; border: 3px solid var(--glass); border-radius: 2px 2px 7px 7px; font: 700 18px var(--mono) }
+.jar::before { content: ""; position: absolute; top: -10px; left: 0; right: 0; height: 6px; border-radius: 1px; background: var(--glass) }
 .jar img { display: none; width: 22px; height: auto }
 .bug .jar img { display: block }
 .wait .jar { opacity: .3 }
 .none .jar { border-style: dashed; opacity: .55 }
 .none .jar::before { opacity: .5 }
 .key { font-size: 15px }
-.answers { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; align-self: stretch }
+.answers { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 14px; align-self: stretch }
 .notes { padding-left: 20px }
 details summary { display: list-item; min-height: 44px; line-height: 44px; cursor: pointer; font-weight: 600 }
 details ul { padding-left: 20px; overflow-wrap: anywhere }
-pre { font: 14px/1.5 var(--mono); background: var(--paper); color: var(--ground); border-radius: 10px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto }
-.cards { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 20px; align-self: stretch }
+pre { font: 14px/1.5 var(--mono); background: var(--code); padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; scrollbar-color: var(--plank) var(--code) }
+.cards { list-style: none; padding: 0; align-self: stretch }
+.cards > li { padding-block: 18px; border-top: 1px solid var(--plank) }
+.cards > li:last-child { border-bottom: 1px solid var(--plank) }
 .cards > li > pre { max-height: 160px; margin-bottom: 8px }
 .cards a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px }
-.cards .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center }
+.cards .row { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center }
 
 @media (prefers-reduced-motion: no-preference) {
-  .bug .jar img { animation: drop 200ms ease-out }
+  .results .bug .jar img { animation: drop 200ms ease-out }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before { transition: none !important }
 }
 @keyframes drop { from { transform: translateY(-14px); opacity: 0 } }
 
+/* Room for both: the report on the left, the shelf beside it. */
+@media (min-width: 1000px) {
+  main > section { display: grid; grid-template-columns: 460px minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: 64px }
+  h1, .lead, .banner { grid-column: 1 / -1 }
+  .lead { grid-row: 2 }
+  .banner { grid-row: 3 }
+  form { grid-area: 4 / 1 }
+  .bar { grid-area: 5 / 1; align-self: start }
+  .shelf { grid-area: 4 / 2 / span 2 }
+}
+
+@media (max-width: 999px) {
+  .shelf { margin-top: 36px }
+  /* Room to bring the headline to the top before the results are there. */
+  [data-busy] .shelf { min-height: 100dvh }
+}
+
 @media (max-width: 720px) {
+  :root { --pad: 16px }
   html { scroll-padding-bottom: 130px }
   header, main, footer { padding-inline: 16px }
-  .top { padding-top: 16px }
-  h1 { margin-top: 20px }
-  .lead { font-size: 17px; margin-bottom: 16px }
+  .top { padding-top: 14px }
+  nav { gap: 0 22px }
+  h1 { font-size: 36px; margin-top: 20px }
+  .lead { font-size: 17px; margin-bottom: 20px }
+  .say { font-size: 28px }
+  .told { font-size: 22px }
+  form { margin-inline: -16px; border-radius: 0; padding-bottom: 28px }
   /* The bar is drawn last so it can stick to the bottom. Tab order follows what you see. */
   main > section { display: flex; flex-direction: column; min-height: calc(100dvh - 140px); reading-flow: flex-visual }
-  .bar { order: 9; position: sticky; z-index: 1; bottom: 0; margin-top: auto; margin-inline: -16px; padding: 12px 16px; background: var(--ground); box-shadow: 0 -1px 0 var(--glass) }
-  .bar button { width: 100% }
+  .bar { order: 9; position: sticky; z-index: 1; bottom: 0; margin: auto -16px 0; padding: 12px 16px; border-radius: 0; background: var(--ground); color: var(--paper); box-shadow: 0 -1px var(--plank) }
+  .bar :focus-visible { outline-color: var(--glass) }
 }

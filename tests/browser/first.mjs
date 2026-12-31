@@ -72,7 +72,8 @@ export default async function ({ browser, check }) {
       await page.waitForSelector('#lifeBody progress')
       await page.waitForTimeout(600)
       const start = await headline(page, 'life')
-      assert.ok(start.inView && start.top < 40, `at the start the headline is at ${start.top}`)
+      // On a wide screen the result is beside the form, so the page may be too short to bring it to the very top.
+      assert.ok(start.inView && (size === 'wide' || start.top < 40), `at the start the headline is at ${start.top}`)
       // Somebody scrolls away while it runs.
       await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
       assert.equal(await text(page, '#lifeGo'), 'Stop', 'still running')

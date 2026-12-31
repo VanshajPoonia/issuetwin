@@ -48,7 +48,7 @@ function jar(ctx, { state, letter }, x, y, beetle) {
   ctx.fillRect(x + 2, y, 24, 5)
   ctx.setLineDash(state === 'none' ? [4, 3] : [])
   ctx.beginPath()
-  ctx.roundRect(x, y + 8, 28, 34, [4, 4, 9, 9])
+  ctx.roundRect(x, y + 8, 28, 34, [2, 2, 6, 6])
   ctx.stroke()
   if (letter) {
     ctx.font = `700 15px ${MONO}`

@@ -29,7 +29,8 @@ const small = page => page.evaluate(() => [...document.querySelectorAll('a, butt
 
 // The lowest contrast of any visible text against what lies under it.
 const contrast = page => page.evaluate(() => {
-  const light = colour => colour.match(/[\d.]+/g).slice(0, 3).map(Number).map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+  // Chrome gives a mixed colour as color(srgb 0.9 0.8 0.7), from 0 to 1.
+  const light = colour => colour.match(/[\d.]+(e-?\d+)?/g).slice(0, 3).map(Number).map(c => colour.startsWith('color(srgb ') ? c : c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
     .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0)
   const under = node => { for (; node; node = node.parentElement) { const bg = getComputedStyle(node).backgroundColor; if (bg !== 'rgba(0, 0, 0, 0)') return bg } }
   let worst = [99, '']
@@ -125,7 +126,9 @@ export default async function ({ browser, check }) {
           const node = document.activeElement
           if (node === document.body) return null
           const box = node.getBoundingClientRect()
-          return { outline: getComputedStyle(node).outlineStyle, seen: box.bottom > 0 && box.top < innerHeight }
+          // A radio is see through, so its label has to show the ring.
+          const ring = node.type === 'radio' ? node.closest('label') : node
+          return { outline: getComputedStyle(ring).outlineStyle, seen: box.bottom > 0 && box.top < innerHeight }
         })
         if (!at) continue
         assert.notEqual(at.outline, 'none', `no focus ring on ${await focused()}`)
