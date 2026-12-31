@@ -1,0 +1,47 @@
+// A fake npm and a fake jsDelivr. Nothing outside 127.0.0.1 is reached.
+export const HOME = 'http://127.0.0.1:8940/'
+const CORS = { 'access-control-allow-origin': '*' }
+
+export function meta(versions, extra = {}) {
+  const list = Object.fromEntries(versions.map(v => [v, {}]))
+  const time = Object.fromEntries(versions.map((v, i) => [v, new Date(Date.UTC(2020, 0, 1 + i * 40)).toISOString()]))
+  return { 'dist-tags': { latest: versions.at(-1) }, versions: list, time, ...extra }
+}
+
+// packages: { name: npm answer }. release(pkg, v, route) returns a module source, a response or null to hang up.
+export async function fake(context, { packages, release }) {
+  const seen = []
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    seen.push(url.href)
+    if (url.host === '127.0.0.1:8940') return route.continue()
+    if (url.host === 'registry.npmjs.org') {
+      const found = packages[decodeURIComponent(url.pathname.slice(1))]
+      return route.fulfill({ status: found ? 200 : 404, headers: CORS, contentType: 'application/json', body: JSON.stringify(found ?? { error: 'Not found' }) })
+    }
+    const at = /^\/npm\/(.+)@([^@/]+)\/\+esm$/.exec(url.pathname)
+    if (url.host !== 'cdn.jsdelivr.net' || !at) return route.abort()
+    const answer = await release(at[1], at[2], route)
+    if (answer === null) return route.abort()
+    const reply = typeof answer === 'string' ? { status: 200, body: answer } : answer
+    return route.fulfill({ contentType: 'text/javascript', ...reply, headers: CORS })
+  })
+  return { seen, outside: () => seen.filter(u => !u.startsWith(HOME)), releases: () => seen.filter(u => u.includes('/npm/')) }
+}
+
+// A page with its errors and blocked policy messages collected.
+export async function open(context, hash = '') {
+  const page = await context.newPage(), errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => { if (/Content Security Policy/.test(m.text())) errors.push(m.text()) })
+  await page.goto(HOME + hash)
+  return { page, errors }
+}
+
+// Runs the engine in the page, past the form.
+export const engine = (page, job) => page.evaluate(async job => {
+  const { startRun } = await import('/js/engine.js')
+  const rows = job.versions.map(v => ({ v, state: 'wait' })), got = []
+  const end = await startRun({ ...job, rows, onRow: (i, r) => { got[i] = r }, onCount: () => {} }).finished
+  return { ...end, got }
+}, job)

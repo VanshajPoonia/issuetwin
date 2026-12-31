@@ -2,7 +2,7 @@
 import { REASON, STOPPED, NOTHING } from './words.js'
 
 // The browser build is to blame for these, whatever the line was about.
-export const BUILD = /dynamically require|(require|process|Buffer|global|__dirname|module) is not defined|Failed to bundle/
+const BUILD = /dynamically require|(require|process|Buffer|global|__dirname|module) is not defined|Failed to bundle/
 
 const none = (why, extra) => ({ state: 'none', why, ...extra })
 const state = s => ({ state: s, why: '' })
