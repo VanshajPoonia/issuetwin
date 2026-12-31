@@ -4,7 +4,7 @@ import { prepare } from './imports.js'
 import { parse } from './versions.js'
 import { doubtful } from './story.js'
 import * as words from './words.js'
-import { el, grow, jar, paint, jarList, arrange, notes, reasons, inBox, recheck, mainButton, after } from './ui.js'
+import { el, grow, jar, paint, jarList, arrange, notes, reasons, inBox, recheck, reveal, mainButton, after } from './ui.js'
 
 const EXAMPLES = {
   key: { pkg: 'lodash', major: '4', code: "(m.zipObjectDeep(['__proto__.jar'],[1]), ({}).jar) === undefined" },
@@ -34,7 +34,7 @@ try {
 
 const $ = id => document.getElementById(id)
 const form = $('lifeForm'), pkg = $('lifePkg'), releases = $('lifeReleases'), line = $('lifeLine'), code = $('lifeCode'), want = $('lifeWant')
-const say = $('lifeSay'), body = $('lifeBody')
+const say = $('lifeSay'), body = $('lifeBody'), need = $('lifeNeed')
 const KEYS = { true: $('lifeKey'), changes: $('changeKey') }
 let resume = null
 
@@ -66,7 +66,7 @@ function forget() {
 
 function clear() {
   forget()
-  say.textContent = ''
+  say.textContent = need.textContent = ''
   body.replaceChildren()
 }
 
@@ -89,11 +89,16 @@ async function ready(signal) {
   const how = way(), area = how === 'changes' ? code : line
   const name = pkg.value.trim(), source = area.value.trim()
   body.replaceChildren()
-  say.textContent = ''
-  if (!name || !source) return (name ? area : pkg).focus()
+  say.textContent = need.textContent = ''
+  if (!name || !source) {
+    // Where the code goes there is no line to ask for.
+    if (how === 'true') need.textContent = words.EMPTY
+    return (name ? area : pkg).focus()
+  }
   const made = prepare(source, name, how === 'true')
   if (made.problem) { say.textContent = words.refusal(made); return }
   say.textContent = words.RUNNING
+  reveal(say)
   let found
   try {
     found = await load(name, { signal })
@@ -156,6 +161,7 @@ async function run(signal) {
   key.hidden = false
   say.textContent = words.RUNNING
   body.replaceChildren(...[words.many(rows.length) && el('p', {}, words.many(rows.length))].filter(Boolean), bar, count, ...lists, key)
+  reveal(say)
 
   let done = 0
   const started = performance.now()
@@ -179,11 +185,12 @@ async function run(signal) {
   return words.BUTTON.rest
 }
 
-const button = mainButton(form, $('lifeGo'), run)
+const button = mainButton(form, $('lifeGo'), say, run)
 export const stop = button.stop
 
 form.addEventListener('input', e => {
   forget()
+  need.textContent = ''
   if (e.target.tagName === 'TEXTAREA') grow(e.target)
   if (e.target.name !== 'lifeWay') return
   stop('replaced')

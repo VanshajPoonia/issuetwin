@@ -4,7 +4,7 @@ import { serve } from '../tools/serve.mjs'
 
 const need = createRequire(process.env.PLAYWRIGHT_FROM ?? `${process.env.HOME}/Code/.worktrees/zenquanta-zq/package.json`)
 const { chromium } = need('@playwright/test')
-const PARTS = ['box', 'replies', 'proof', 'cases', 'share', 'project', 'ui', 'live']
+const PARTS = ['box', 'replies', 'proof', 'cases', 'share', 'project', 'first', 'ui', 'live']
 
 const names = process.argv.slice(2).length ? process.argv.slice(2) : PARTS
 const server = await serve()

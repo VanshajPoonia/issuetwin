@@ -144,7 +144,7 @@ export default async function ({ browser, check }) {
     await page.fill('#updateLines textarea >> nth=1', 'm() > 0')
     await page.click('#updateGo')
     await settled(page, '#updateGo')
-    assert.equal(await text(page, '#updateSay'), '1 of 2 lines breaks.')
+    assert.equal(await text(page, '#updateSay'), 'This update breaks 1 of your 2 lines.')
     assert.deepEqual(await page.locator('#updateBody strong').allTextContents(), ['Breaks in 1.0.5.', 'Still true.'])
     const asked = net.releases().map(u => /@1\.0\.(\d)/.exec(u)[1])
     const batch = (a, b) => asked.slice(a, b).sort().join('')

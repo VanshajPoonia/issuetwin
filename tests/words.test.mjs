@@ -140,11 +140,21 @@ const updated = (lines, options = {}) => words.updateWords({ lines: lines.map(li
 test('update lines and headlines', () => {
   const found = updated(['owo', 'oob', 'onb', 'bob', 'boo', 'bnno', 'nob', 'oon'])
   assert.deepEqual(found.lines, ['Still true.', 'Breaks in 1.2.0.', 'Breaks between 1.0.0 and 1.2.0.', 'Was already false and still is.', 'Was false. True again in 1.1.0.', 'Was false. True again by 1.3.0.', "Could not run on 1.0.0. We don't know.", "Could not run on 1.2.0. We don't know."])
-  assert.equal(found.headline, '2 of 8 lines break.')
-  assert.equal(updated(['oob', 'owo', 'owo']).headline, '1 of 3 lines breaks.')
-  assert.equal(updated(['ob']).headline, '1 of 1 line breaks.')
-  assert.equal(updated(['owo', 'boo', 'bob']).headline, 'Nothing you wrote breaks. We only checked your 3 lines.')
-  assert.equal(updated(['no', 'on', 'oo']).headline, "We can't say. 2 of 3 lines could not run.")
+  assert.equal(found.headline, 'This update breaks 2 of your 8 lines.')
+  const head = (...lines) => updated(lines).headline
+  assert.equal(head('ob'), 'This update breaks your line.')
+  assert.equal(head('oo'), 'Your line stays true. We checked only this one.')
+  assert.equal(head('bob'), 'Your line was already false on your version.')
+  assert.equal(head('no'), "We can't say. Your line could not run.")
+  assert.equal(head('oob', 'owo', 'owo'), 'This update breaks 1 of your 3 lines.')
+  assert.equal(head('owo', 'oo', 'oo'), 'All 3 lines stay true. We checked only these.')
+  assert.equal(head('ob', 'no', 'bb'), 'This update breaks 1 of your 3 lines.')
+  assert.equal(head('no', 'on', 'bb'), "We can't say. 2 of your 3 lines could not run.")
+  assert.equal(head('oo', 'bb', 'bo'), '1 of your 3 lines was already false on your version.')
+  assert.equal(head('bb', 'bb'), '2 of your 2 lines were already false on your version.')
+  // "true again" would claim the line was true once. Nobody checked that.
+  assert.equal(head('bo'), 'Nothing you wrote breaks. We only checked your 1 line.')
+  assert.equal(head('bo', 'oo'), 'Nothing you wrote breaks. We only checked your 2 lines.')
   assert.deepEqual(updated(['oo'], { left: 2 }).notes, ['2 test releases were left out.'])
   assert.deepEqual(updated(['oo']).facts, ['3 releases checked in 1.0 seconds.'])
   assert.equal(words.UPDATE.missing('9.9.9'), 'npm has no 9.9.9 of this package.')
@@ -239,4 +249,10 @@ test('a long output says so in the copy text too', () => {
 test('a file we cannot read and an import in a line', () => {
   assert.equal(words.PROJECT.problems.unknown, "We can't read this file yet. We can read package.json, package-lock.json, yarn.lock and pnpm-lock.yaml.")
   assert.equal(words.refusal({ problem: 'line' }), 'Leave the import out. The package is already there as m.')
+})
+
+test('the first visitor words', () => {
+  assert.equal(words.EMPTY, 'Fill in the package and the line first.')
+  assert.equal(words.UPDATE.newest, 'You already have the newest one.')
+  assert.equal(words.PROJECT.states.healthy, 'This bug is not in it.')
 })

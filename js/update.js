@@ -4,12 +4,13 @@ import { prepare } from './imports.js'
 import { compare, parse } from './versions.js'
 import { answer, update } from './story.js'
 import * as words from './words.js'
-import { el, grow, jar, jarList, notes, reasons, inBox, recheck, mainButton, after } from './ui.js'
+import { el, grow, jar, jarList, notes, reasons, inBox, recheck, reveal, mainButton, after } from './ui.js'
 
 const MOST = 5
+const EXAMPLE = { pkg: 'lodash', from: '4.16.6', to: '4.17.0', codes: ["m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1"] }
 const $ = id => document.getElementById(id)
 const form = $('updateForm'), pkg = $('updatePkg'), from = $('updateFrom'), to = $('updateTo'), list = $('updateLines'), add = $('updateAdd')
-const say = $('updateSay'), body = $('updateBody'), key = $('updateKey')
+const say = $('updateSay'), body = $('updateBody'), key = $('updateKey'), need = $('updateNeed')
 let resume = null, made = 0
 
 const areas = () => [...list.querySelectorAll('textarea')]
@@ -30,6 +31,7 @@ function addLine(source = '') {
   const id = `updateLine${++made}`
   const area = el('textarea', { id, rows: 1, spellcheck: false, value: source })
   area.setAttribute('autocapitalize', 'off')
+  area.setAttribute('aria-describedby', 'updateLineHelp')
   const remove = el('button', { type: 'button', className: 'quiet' })
   const field = el('div', { className: 'field' }, el('label', { htmlFor: id }, words.UPDATE.line), area, el('div', {}, remove))
   remove.onclick = () => {
@@ -52,7 +54,7 @@ function forget() {
 
 function clear() {
   forget()
-  say.textContent = ''
+  say.textContent = need.textContent = ''
   body.replaceChildren()
 }
 
@@ -70,13 +72,18 @@ export function fill({ pkg: name, from: have, to: want = '', codes }) {
 async function ready(signal) {
   const name = pkg.value.trim(), have = from.value.trim().replace(/^v/, ''), sources = areas().map(a => a.value.trim()).filter(Boolean)
   body.replaceChildren()
-  say.textContent = ''
+  say.textContent = need.textContent = ''
   const empty = !name ? pkg : !have ? from : !sources.length ? areas()[0] : null
-  if (empty) return empty.focus()
+  if (empty) {
+    // With only the version you have left out, the sentence would not be true.
+    if (!name || !sources.length) need.textContent = words.EMPTY
+    return empty.focus()
+  }
   const lines = sources.map(source => ({ source, ...prepare(source, name, true) }))
   const refused = lines.find(l => l.problem)
   if (refused) { say.textContent = words.refusal(refused); return }
   say.textContent = words.RUNNING
+  reveal(say)
   let found
   try {
     found = await load(name, { signal })
@@ -86,10 +93,12 @@ async function ready(signal) {
     return
   }
   const every = [...found.rows, ...found.left]
-  const want = to.value.trim().replace(/^v/, '') || (found.rows.some(r => r.v === found.latest) ? found.latest : found.rows.at(-1).v)
+  const top = found.rows.at(-1).v, tagged = found.rows.some(r => r.v === found.latest) ? found.latest : top
+  // Empty means the tag npm calls latest, or the highest release when you are past that tag.
+  const asked = to.value.trim().replace(/^v/, ''), want = asked || (parse(have) && compare(tagged, have) > 0 ? tagged : top)
   const first = every.find(r => r.v === have), last = every.find(r => r.v === want)
   if (!first || !last) { say.textContent = words.UPDATE.missing(first ? want : have); return }
-  if (compare(want, have) <= 0) { say.textContent = words.UPDATE.lower; return }
+  if (compare(want, have) <= 0) { say.textContent = asked ? words.UPDATE.lower : words.UPDATE.newest; return }
   const between = r => compare(r.v, have) > 0 && compare(r.v, want) < 0
   const releases = [first, ...found.rows.filter(between), last]
   for (const line of lines) line.rows = releases.map(r => ({ ...r, state: r.gone ? 'none' : 'wait', why: r.gone ? words.REASON.gone : '' }))
@@ -141,6 +150,7 @@ async function run(signal) {
   const bar = el('progress', { max: 1, value: 0, ariaLabel: words.RUNNING }), count = el('p')
   say.textContent = words.RUNNING
   body.replaceChildren(bar, count)
+  reveal(say)
 
   const planned = new Set(ends.flatMap(e => e.rows))
   const done = () => [...planned].filter(r => r.state !== 'wait').length
@@ -178,12 +188,17 @@ async function run(signal) {
   return words.BUTTON.rest
 }
 
-const button = mainButton(form, $('updateGo'), run)
+const button = mainButton(form, $('updateGo'), say, run)
 export const stop = button.stop
 
 addLine()
 add.onclick = () => { forget(); addLine().focus() }
+$('updateExample').onclick = () => {
+  stop('replaced')
+  fill(EXAMPLE)
+}
 form.addEventListener('input', e => {
   forget()
+  need.textContent = ''
   if (e.target.tagName === 'TEXTAREA') grow(e.target)
 })

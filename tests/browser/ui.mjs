@@ -156,7 +156,7 @@ export default async function ({ browser, check }) {
     await tab(/^Born when\?$/)
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.activeElement.textContent === 'When was this bug born?')
-    await tab(/^The lodash key$/)
+    await tab(/^lodash: a key that changes every object$/)
     await page.keyboard.press('Enter')
     await tab(/^Run it$/)
     const life = await runStopRunCopy('life')

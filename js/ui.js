@@ -65,9 +65,17 @@ export async function recheck(job, before, signal) {
   return { ...end, differs: end.end === 'done' && rows.some((r, i) => answer(r) !== answer(before[i])) }
 }
 
+// The headline comes just under the top when it is not fully in view. A bar that sticks takes the bottom.
+export function reveal(node) {
+  const bar = node.closest('section').querySelector('.bar'), box = node.getBoundingClientRect()
+  const floor = innerHeight - (getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0)
+  if (box.top >= 0 && box.bottom <= floor) return
+  node.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+}
+
 // One button starts and stops. It never turns off, so focus stays on it.
-export function mainButton(form, button, run) {
-  const idle = button.textContent
+export function mainButton(form, button, say, run) {
+  const idle = button.textContent, section = button.closest('section')
   let active = null, since = 0
   form.addEventListener('submit', async e => {
     e.preventDefault()
@@ -78,6 +86,7 @@ export function mainButton(form, button, run) {
     const mine = active = new AbortController()
     since = performance.now()
     button.textContent = BUTTON.stop
+    section.toggleAttribute('data-busy', true)
     let label
     try {
       label = await run(mine.signal)
@@ -85,6 +94,8 @@ export function mainButton(form, button, run) {
       if (active === mine) {
         active = null
         button.textContent = label ?? idle
+        section.toggleAttribute('data-busy', false)
+        if (mine.signal.reason !== 'replaced' && say.textContent) reveal(say)
       }
     }
   })

@@ -1,0 +1,142 @@
+// What somebody sees the first time: what to press, where the answer is and what is missing.
+import assert from 'node:assert/strict'
+import { fake, meta, open, settled, text } from './fake.mjs'
+
+const SIZES = { wide: { viewport: { width: 1280, height: 720 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
+const list = n => Array.from({ length: n }, (_, i) => `4.0.${i}`)
+const EMPTY = 'Fill in the package and the line first.'
+
+export default async function ({ browser, check }) {
+  async function setup(options = {}, count = 56) {
+    const context = await browser.newContext(options)
+    // Records how each scroll was asked for.
+    await context.addInitScript(() => {
+      const scroll = Element.prototype.scrollIntoView
+      window.scrolls = []
+      Element.prototype.scrollIntoView = function (how) { window.scrolls.push(how.behavior); scroll.call(this, how) }
+    })
+    const net = await fake(context, { packages: { jar: meta(list(count)) }, release: async (pkg, v) => {
+      await new Promise(done => setTimeout(done, 200))
+      return `export default () => ${Number(v.split('.')[2]) < 9}`
+    } })
+    return { context, net, ...await open(context) }
+  }
+  // Presses the button where it is. A locator click could scroll the page by itself first.
+  async function press(page, size) {
+    await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0) })
+    // On a wide screen the button is below the fold, so scroll just far enough to reach it.
+    await page.locator('#lifeGo').evaluate(button => scrollTo(0, Math.max(button.getBoundingClientRect().bottom + 8 - innerHeight, 0)))
+    const box = await page.locator('#lifeGo').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2
+    await (size === 'phone' ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+  }
+  // Where the headline is, against the top of the screen and the bar that sticks over the bottom.
+  const headline = (page, part) => page.evaluate(part => {
+    const say = document.querySelector(`#${part}Say`).getBoundingClientRect(), bar = document.querySelector(`#${part} .bar`)
+    const floor = innerHeight - (getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0)
+    return { inView: say.top >= 0 && say.bottom <= floor, top: Math.round(say.top), focus: document.activeElement.id }
+  }, part)
+
+  await check('the examples say what goes wrong', async () => {
+    const { context, page } = await setup()
+    const shown = part => page.locator(`#${part} .examples:not([hidden]) > *`).allTextContents()
+    assert.deepEqual(await shown('life'), ['Try a real one', 'lodash: a key that changes every object', 'minimist: a flag that changes every object', 'dayjs: one month after 31 January'])
+    await page.check('input[value="changes"]')
+    assert.deepEqual(await shown('life'), ['Try a real one', 'lodash: a dot in a name', 'zod: the second check fails'])
+    await context.close()
+  })
+
+  await check('the update example fills the form and does not run', async () => {
+    const { context, page, net } = await setup()
+    await page.click('nav a[data-see="update"]')
+    assert.deepEqual(await page.locator('#update .examples > *').allTextContents(), ['Try a real one', 'lodash: a dot in a name'])
+    await page.click('#update .examples button')
+    assert.deepEqual([await page.inputValue('#updatePkg'), await page.inputValue('#updateFrom'), await page.inputValue('#updateTo')], ['lodash', '4.16.6', '4.17.0'])
+    assert.equal(await page.inputValue('#updateLines textarea'), "m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1")
+    assert.equal(await page.locator('#updateLines textarea').getAttribute('aria-describedby'), 'updateLineHelp')
+    assert.equal(await text(page, '#updateLineHelp'), "Call the package m. For example m('1h') === 3600000")
+    assert.deepEqual(net.outside(), [])
+    await context.close()
+  })
+
+  for (const [size, options] of Object.entries(SIZES)) {
+    await check(`${size}: the headline is brought into view at the start and the end`, async () => {
+      const { context, page } = await setup(options)
+      // npm takes a moment, as it does for real. The first scroll ends before the jars are drawn.
+      await page.route('https://registry.npmjs.org/**', async route => {
+        await new Promise(done => setTimeout(done, 1000))
+        await route.fallback()
+      })
+      await page.fill('#lifePkg', 'jar')
+      await page.fill('#lifeLine', 'm()')
+      await press(page, size)
+      await page.waitForSelector('#lifeBody progress')
+      await page.waitForTimeout(600)
+      const start = await headline(page, 'life')
+      assert.ok(start.inView && start.top < 40, `at the start the headline is at ${start.top}`)
+      // Somebody scrolls away while it runs.
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+      assert.equal(await text(page, '#lifeGo'), 'Stop', 'still running')
+      await settled(page)
+      await page.waitForTimeout(800)
+      const end = await headline(page, 'life')
+      assert.ok(end.inView && end.top < 40, `at the end the headline is at ${end.top}`)
+      assert.equal(end.focus, 'lifeGo')
+      const asked = await page.evaluate(() => window.scrolls)
+      assert.ok(asked.length && asked.every(how => how === 'smooth'), JSON.stringify(asked))
+      await context.close()
+      return `headline at ${end.top}`
+    })
+  }
+
+  await check('with reduced motion the scroll is not smooth', async () => {
+    const { context, page } = await setup({ ...SIZES.phone, reducedMotion: 'reduce' }, 6)
+    await page.fill('#lifePkg', 'jar')
+    await page.fill('#lifeLine', 'm()')
+    await press(page, 'phone')
+    await settled(page)
+    const asked = await page.evaluate(() => window.scrolls)
+    assert.ok(asked.length && asked.every(how => how === 'instant'), JSON.stringify(asked))
+    await context.close()
+  })
+
+  await check('an empty press says what is missing and goes there', async () => {
+    const { context, page } = await setup()
+    const focused = () => page.evaluate(() => document.activeElement.id)
+    await page.click('#lifeGo')
+    assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], [EMPTY, 'lifePkg'])
+    await page.keyboard.type('jar')
+    assert.equal(await text(page, '#life .bar [role="alert"]'), '', 'typing takes it away')
+    await page.click('#lifeGo')
+    assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], [EMPTY, 'lifeLine'])
+    await page.click('nav a[data-see="update"]')
+    await page.click('#updateGo')
+    assert.deepEqual([await text(page, '#update .bar [role="alert"]'), await focused()], [EMPTY, 'updatePkg'])
+    await page.fill('#updatePkg', 'jar')
+    await page.fill('#updateLines textarea', 'm()')
+    await page.click('#updateGo')
+    assert.deepEqual([await text(page, '#update .bar [role="alert"]'), await focused()], ['', 'updateFrom'], 'the sentence would not be true here')
+    await context.close()
+  })
+
+  await check('nothing newer than what you have', async () => {
+    const context = await browser.newContext()
+    await fake(context, { packages: { jar: meta(['1.0.0', '2.0.0', '1.5.0']), old: meta(['2.0.0', '1.5.0']) }, release: () => 'export default 1' })
+    const { page } = await open(context)
+    await page.click('nav a[data-see="update"]')
+    const press = async (pkg, from, to = '') => {
+      await page.fill('#updatePkg', pkg)
+      await page.fill('#updateFrom', from)
+      await page.fill('#updateTo', to)
+      await page.fill('#updateLines textarea', 'm !== 2')
+      await page.click('#updateGo')
+      await settled(page, '#updateGo')
+      return text(page, '#updateSay')
+    }
+    assert.equal(await press('jar', '2.0.0'), 'You already have the newest one.')
+    assert.equal(await press('jar', '2.0.0', '1.0.0'), 'The new version must be higher than yours.')
+    // The tag npm calls latest is older than the highest release here.
+    assert.equal(await press('old', '2.0.0'), 'You already have the newest one.')
+    assert.match(await press('jar', '1.5.0'), /^Your line stays true/)
+    await context.close()
+  })
+}

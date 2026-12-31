@@ -32,7 +32,7 @@ export default async function ({ browser, check }) {
     assert.equal(await cards.count(), 2)
     assert.equal(await cards.first().textContent(), 'A key named __proto__ changes every objectlodash 4.17.15The bug is alive in it.The reportRun it hereChecked on 31 December 2026')
     assert.equal(await cards.first().locator('a').getAttribute('rel'), 'noreferrer')
-    assert.match(await cards.nth(1).textContent(), /minimist 1\.2\.8Healthy\./)
+    assert.match(await cards.nth(1).textContent(), /minimist 1\.2\.8This bug is not in it\./)
     assert.equal(await look(lock({ lodash: '99.0.0' })), "We can't say for 1 known bug. Read what we found.")
     assert.match(await cards.first().textContent(), /Newer than our list, or not checked yet\./)
     assert.equal(await look(lock({ react: '19.0.0' })), 'None of our 3 bugs was found. That does not mean your project is safe.')

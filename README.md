@@ -20,9 +20,15 @@ Then open http://127.0.0.1:8940/. There is nothing to install and nothing to bui
 
 Your code runs in a sandboxed frame with no origin. Each release gets a fresh worker. The code has no storage and no cookies. It cannot reach the host of this page. It can still ask jsDelivr for packages.
 
-Code can lie about its own result. It can use a lot of memory for 2 seconds. Only run code you have read.
-
 `box.html` must not get `'self'` back in its `script-src`. With it pasted code could send requests to our own host. The box test catches that.
+
+## What the box does not stop
+
+- Code can lie about its own result.
+- It can use a lot of memory for 2 seconds. The package itself gets up to 20 seconds to load.
+- Releases of one run can hear each other through `BroadcastChannel`. This only matters if the pasted code listens. Such code could lie about its result anyway.
+
+Only run code you have read.
 
 ## Limits
 
@@ -42,7 +48,7 @@ Run it again before every publish. If an old release changed its answer the comm
 
 `npm test` needs no network.
 
-`npm run browser` needs Chrome and Playwright. It never opens a window. Set `PLAYWRIGHT_FROM` to a `package.json` that can load `@playwright/test`. The parts are `box`, `cases`, `share`, `project`, `ui` and `live`. Name some to run only those:
+`npm run browser` needs Chrome and Playwright. It never opens a window. Set `PLAYWRIGHT_FROM` to a `package.json` that can load `@playwright/test`. The parts are `box`, `replies`, `proof`, `cases`, `share`, `project`, `first`, `ui` and `live`. Name some to run only those:
 
 ```
 npm run browser -- box cases

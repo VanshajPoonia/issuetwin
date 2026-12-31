@@ -30,14 +30,16 @@
         <label><input type="radio" name="lifeWay" value="true" checked>I know what should be true</label>
         <label><input type="radio" name="lifeWay" value="changes">Show me where it changed</label>
       </fieldset>
-      <div class="examples" role="group" aria-label="Examples" data-way="true">
-        <button type="button" class="quiet" data-example="key">The lodash key</button>
-        <button type="button" class="quiet" data-example="flag">The minimist flag</button>
-        <button type="button" class="quiet" data-example="month">The dayjs month</button>
+      <div class="examples" role="group" aria-labelledby="tryTrue" data-way="true">
+        <p id="tryTrue">Try a real one</p>
+        <button type="button" class="quiet" data-example="key">lodash: a key that changes every object</button>
+        <button type="button" class="quiet" data-example="flag">minimist: a flag that changes every object</button>
+        <button type="button" class="quiet" data-example="month">dayjs: one month after 31 January</button>
       </div>
-      <div class="examples" role="group" aria-label="Examples" data-way="changes" hidden>
-        <button type="button" class="quiet" data-example="dot">The lodash dot</button>
-        <button type="button" class="quiet" data-example="id">The zod id</button>
+      <div class="examples" role="group" aria-labelledby="tryChanges" data-way="changes" hidden>
+        <p id="tryChanges">Try a real one</p>
+        <button type="button" class="quiet" data-example="dot">lodash: a dot in a name</button>
+        <button type="button" class="quiet" data-example="id">zod: the second check fails</button>
       </div>
       <div class="pair">
         <label class="field">Package<input id="lifePkg" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -59,7 +61,7 @@
         <span class="help" id="lifeCodeHelp">Paste it as it is. We compare what it prints and the last value.</span>
       </div>
     </form>
-    <div class="bar"><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it</button></div>
+    <div class="bar"><p class="need" role="alert" id="lifeNeed"></p><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it</button></div>
     <div class="results">
       <p class="say" role="status" id="lifeSay"></p>
       <div class="results" id="lifeBody"></div>
@@ -73,6 +75,10 @@
     <p class="lead">Write what must stay true. We run it on your version and on the new one.</p>
     <p class="banner" hidden></p>
     <form id="updateForm" novalidate>
+      <div class="examples" role="group" aria-labelledby="tryUpdate">
+        <p id="tryUpdate">Try a real one</p>
+        <button type="button" class="quiet" id="updateExample">lodash: a dot in a name</button>
+      </div>
       <label class="field">Package<input id="updatePkg" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div class="pair">
         <label class="field">You have<input id="updateFrom" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -83,9 +89,10 @@
         </div>
       </div>
       <div class="fields" id="updateLines"></div>
+      <span class="help" id="updateLineHelp">Call the package m. For example m('1h') === 3600000</span>
       <div><button type="button" class="quiet" id="updateAdd">Add a line</button></div>
     </form>
-    <div class="bar"><button class="main" type="submit" form="updateForm" id="updateGo">Check the update</button></div>
+    <div class="bar"><p class="need" role="alert" id="updateNeed"></p><button class="main" type="submit" form="updateForm" id="updateGo">Check the update</button></div>
     <div class="results">
       <p class="say" role="status" id="updateSay"></p>
       <div class="results" id="updateBody"></div>

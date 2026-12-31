@@ -3,7 +3,7 @@ import { read } from './lock.js'
 import { check } from './known.js'
 import { parse } from './versions.js'
 import * as words from './words.js'
-import { el, grow } from './ui.js'
+import { el, grow, reveal } from './ui.js'
 import { fill } from './life.js'
 
 const ORDER = ['lives', 'mayLive', 'listed', 'unknown', 'notChecked', 'healthy']
@@ -56,6 +56,7 @@ form.addEventListener('submit', async e => {
   const said = words.projectWords({ found: found.found, hits, bugs: entries.length, skipped: found.skipped })
   say.textContent = said.headline
   body.replaceChildren(...[...said.facts.map(f => el('p', {}, f)), hits.length ? el('ul', { className: 'cards' }, ...hits.map(card)) : null].filter(Boolean))
+  reveal(say)
 })
 
 text.addEventListener('input', () => {

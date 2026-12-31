@@ -16,6 +16,7 @@ export const CUT = 'The output is longer than we show.'
 export const RANDOM = 'This code gives a different answer each time.'
 export const NOTHING = 'Nothing printed'
 export const RUNNING = 'Opening the jars'
+export const EMPTY = 'Fill in the package and the line first.'
 export const BUTTON = { stop: 'Stop', rest: 'Run the rest' }
 export const ERROR = {
   unknown: name => `npm does not know “${name}”.`,
@@ -177,6 +178,7 @@ export function changeWords({ groups, left, seconds }) {
 export const UPDATE = {
   missing: v => `npm has no ${v} of this package.`,
   lower: 'The new version must be higher than yours.',
+  newest: 'You already have the newest one.',
   line: 'This must stay true',
   remove: n => `Remove line ${n}`
 }
@@ -190,14 +192,26 @@ function verdict(rows) {
   return found.sure ? `Breaks in ${v(found.at)}.` : `Breaks between ${v(found.after)} and ${v(found.at)}.`
 }
 
+// Breaks lead, then what we could not run, then what was already false.
+function judged(kinds) {
+  const n = kinds.length, count = kind => kinds.filter(k => k === kind).length
+  const breaks = count('breaks'), unknown = count('unknown'), was = count('stillFalse')
+  // A line that only got true: nobody checked that it was true before, so "true again" is not said.
+  if (!breaks && !unknown && !was && count('fixed')) return `Nothing you wrote breaks. We only checked your ${plural(n, 'line')}.`
+  if (n === 1) {
+    if (breaks) return 'This update breaks your line.'
+    if (unknown) return "We can't say. Your line could not run."
+    return was ? 'Your line was already false on your version.' : 'Your line stays true. We checked only this one.'
+  }
+  if (breaks) return `This update breaks ${breaks} of your ${n} lines.`
+  if (unknown) return `We can't say. ${unknown} of your ${n} lines could not run.`
+  if (was) return `${was} of your ${n} lines ${was === 1 ? 'was' : 'were'} already false on your version.`
+  return `All ${n} lines stay true. We checked only these.`
+}
+
 // lines: [{ rows }] with the version you have first and the one you want last.
 export function updateWords({ lines, ran, left, seconds }) {
-  const kinds = lines.map(l => update(l.rows).verdict), count = kind => kinds.filter(k => k === kind).length
-  const total = `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`
-  const breaks = count('breaks'), unknown = count('unknown')
-  const headline = breaks ? `${breaks} of ${total} ${breaks === 1 ? 'breaks' : 'break'}.`
-    : unknown ? `We can't say. ${unknown} of ${total} could not run.`
-      : `Nothing you wrote breaks. We only checked your ${total}.`
+  const headline = judged(lines.map(l => update(l.rows).verdict))
   return {
     headline,
     lines: lines.map(l => verdict(l.rows)),
@@ -250,7 +264,7 @@ export const PROJECT = {
     listed: 'Our line passes here, but the report still lists this release. Read it.',
     unknown: "Our line can't run on it. Read the report.",
     notChecked: 'Newer than our list, or not checked yet.',
-    healthy: 'Healthy.'
+    healthy: 'This bug is not in it.'
   },
   problems: { empty: CANNOT_READ, unknown: `We can't read this file yet. ${CANNOT_READ}`, broken: 'This file is cut off or broken.', tooBig: 'This file is too big. We read up to 10 MB.' },
   noList: 'We could not load our list. Reload the page.',
