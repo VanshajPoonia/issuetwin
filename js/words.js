@@ -41,7 +41,7 @@ export const many = total => total > 200 ? `${total} releases. This can take a f
 export const couldNot = n => `${n} could not run`
 
 export function partial(end, why, done, total) {
-  if (why === 'noBox') return "This browser can't open the closed box, so nothing was run."
+  if (why === 'noBox') return "The closed box did not open, so nothing was run. Try again."
   if (why === 'busy') return `jsDelivr asks us to slow down. We stopped after ${done} of ${total} releases.`
   return `${why === 'network' ? 'The connection stopped' : 'Stopped'} after ${done} of ${total} releases. What you see is only that part.`
 }

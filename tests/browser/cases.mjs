@@ -57,7 +57,9 @@ export default async function ({ browser, check }) {
       const gate = new Promise(done => { release = done })
       const { context, page } = await setup({ jar: meta(list(20)) }, async () => { open8++; await gate; return gives(true) }, options)
       await run(page, { pkg: 'jar', code: 'm()' })
-      await page.waitForTimeout(1200)
+      const until = Date.now() + 20000
+      while (open8 < (options.isMobile ? 3 : 8) && Date.now() < until) await page.waitForTimeout(50)
+      await page.waitForTimeout(1200) // One too many would come now.
       asked.push(open8)
       release()
       await settled(page)
@@ -113,7 +115,8 @@ export default async function ({ browser, check }) {
     await run(page, { pkg: 'jar', code: 'm()' })
     await settled(page)
     const seconds = (Date.now() - started) / 1000
-    assert.ok(seconds > 2 && seconds < 12, `took ${seconds}`)
+    // One after the other the 9 loops would take 18 seconds.
+    assert.ok(seconds > 2 && seconds < 18, `took ${seconds}`)
     assert.equal(await page.locator('#lifeBody li.ok').count(), 3)
     assert.match(await page.locator('#lifeBody details').textContent(), /^9 could not runnot finished in 2 seconds: /)
     await context.close()
@@ -183,8 +186,17 @@ export default async function ({ browser, check }) {
     assert.equal(await press('m()'), 'Healthy in all 3 releases that could run.')
     assert.match(await page.locator('#lifeBody details').textContent(), /taken off npm: 1\.0\.1$/)
     await context.route('**/js/box.js', route => route.abort())
-    assert.equal(await press('m()'), "This browser can't open the closed box, so nothing was run.")
+    assert.equal(await press('m()'), "The closed box did not open, so nothing was run. Try again.")
     assert.equal(await frames(page), 0)
+    await context.close()
+  })
+
+  await check('a box that needs 6 seconds to open still runs', async () => {
+    const { context, page } = await setup({ jar: meta(list(3)) }, () => gives(true))
+    await context.route('**/js/box.js', async route => { await new Promise(done => setTimeout(done, 6000)); await route.fallback() })
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    assert.equal(await page.locator('#lifeBody li.ok').count(), 3)
     await context.close()
   })
 

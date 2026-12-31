@@ -99,7 +99,7 @@ export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {
       }
       frame.contentWindow.postMessage('open', '*', [channel.port2])
     }
-    boxTimer = setTimeout(() => finish('paused', 'noBox'), 5000)
+    boxTimer = setTimeout(() => finish('paused', 'noBox'), 20000)
     document.body.append(frame)
   }
   return { finished, stop: () => finish('stopped') }

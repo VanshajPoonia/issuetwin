@@ -97,7 +97,7 @@ test('the other sentences', () => {
   assert.equal(words.partial('paused', 'busy', 31, 56), 'jsDelivr asks us to slow down. We stopped after 31 of 56 releases.')
   assert.equal(words.partial('stopped', null, 31, 56), 'Stopped after 31 of 56 releases. What you see is only that part.')
   assert.equal(words.partial('paused', null, 31, 56), 'Stopped after 31 of 56 releases. What you see is only that part.')
-  assert.equal(words.partial('paused', 'noBox', 0, 56), "This browser can't open the closed box, so nothing was run.")
+  assert.equal(words.partial('paused', 'noBox', 0, 56), "The closed box did not open, so nothing was run. Try again.")
   assert.equal(words.typo('SyntaxError: Unexpected token'), 'Your code has a typo: Unexpected token. We can run plain JavaScript only.')
   assert.equal(words.refusal({ problem: 'other', what: 'x' }), 'This code also needs x. We can run one package at a time.')
   assert.equal(words.refusal({ problem: 'part', what: 'x/y' }), 'x/y is an extra part of the package. We can only run the package itself.')
