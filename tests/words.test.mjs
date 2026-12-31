@@ -27,7 +27,7 @@ test('words.js has no dash and no hyphen word', () => {
   for (const [, quote, text] of source.matchAll(/(['"`])((?:\\.|(?!\1).)*)\1/g)) plain(text.replace(/\$\{[^}]*\}/g, ''), `words.js ${quote}`)
 })
 
-const rows = (s, extra = {}) => [...s].map((c, i) => ({ v: `4.${i}.0`, date: `2016-0${i + 1}-15T00:00:00Z`, state: { o: 'ok', b: 'bug', n: 'none' }[c], why: '', ...extra }))
+const rows = (s, extra = {}) => [...s].map((c, i) => ({ v: `4.${i}.0`, date: `2016-0${i + 1}-15T00:00:00Z`, state: { o: 'ok', b: 'bug', n: 'none', w: 'wait' }[c], why: '', ...extra }))
 const say = (s, options = {}) => words.lifeWords({ groups: [{ major: 4, rows: rows(s) }], newest: 4, left: 0, want: 'true', seconds: '2.1', ...options })
 
 test('headlines', () => {
@@ -95,6 +95,7 @@ test('the other sentences', () => {
   assert.equal(words.partial('paused', 'network', 31, 56), 'The connection stopped after 31 of 56 releases. What you see is only that part.')
   assert.equal(words.partial('paused', 'busy', 31, 56), 'jsDelivr asks us to slow down. We stopped after 31 of 56 releases.')
   assert.equal(words.partial('stopped', null, 31, 56), 'Stopped after 31 of 56 releases. What you see is only that part.')
+  assert.equal(words.partial('paused', null, 31, 56), 'Stopped after 31 of 56 releases. What you see is only that part.')
   assert.equal(words.partial('paused', 'noBox', 0, 56), "This browser can't open the closed box, so nothing was run.")
   assert.equal(words.typo('SyntaxError: Unexpected token'), 'Your code has a typo: Unexpected token. We can run plain JavaScript only.')
   assert.equal(words.refusal({ problem: 'other', what: 'x' }), 'This code also needs x. We can run one package at a time.')
@@ -179,4 +180,18 @@ test('the project sentences', () => {
   assert.equal(project([], { skipped: 2 }).facts[1], 'We could not read 2 entries.')
   for (const text of [...Object.values(words.PROJECT.states), words.PROJECT.noList, words.PROJECT.checkedOn('2026-12-31')]) plain(text, 'project')
   assert.equal(words.PROJECT.checkedOn('2026-12-31'), 'Checked on 31 December 2026')
+})
+
+test('a release still waiting allows no claim about every release', () => {
+  assert.equal(say('ooww').headline, 'Stopped after 2 of 4 releases. What you see is only that part.')
+  assert.deepEqual(say('ooww').facts, [])
+  assert.equal(changed(['a', 'a']).headline, 'Same answer in every release that could run.')
+  const waiting = outs(['a', 'a', null])
+  waiting.rows[2].state = 'wait'
+  assert.equal(words.changeWords({ groups: [waiting], left: 0, seconds: '1' }).headline, 'Stopped after 2 of 3 releases. What you see is only that part.')
+})
+
+test('a typo with no message does not crash', () => {
+  assert.equal(words.typo(undefined), 'Your code has a typo. We can run plain JavaScript only.')
+  assert.equal(words.typo(''), 'Your code has a typo. We can run plain JavaScript only.')
 })

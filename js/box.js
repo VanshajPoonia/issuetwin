@@ -38,19 +38,27 @@ const inside = async () => {
   }
 }
 const src = URL.createObjectURL(new Blob([`(${inside})()`], { type: 'text/javascript' }))
+// Pasted code can post anything, so the frame builds every reply from known fields.
+const text = (x, most) => typeof x === 'string' ? x.slice(0, most) : ''
+const clean = (r, id) => ({ id, phase: r.phase, msg: text(r.msg, 500), out: text(r.out, 4000), value: text(r.value, 200), answer: typeof r.answer === 'boolean' ? r.answer : null, from: r.from === 'package' ? 'package' : 'line', cut: r.cut === true })
 if (self.origin === 'null' && parent !== self) onmessage = e => {
   if (e.source !== parent || e.data !== 'open' || !e.ports[0]) return
   onmessage = null
   const port = e.ports[0]
   port.onmessage = ({ data: j }) => {
     const w = new Worker(src)
-    let t = setTimeout(() => end({ phase: 'slowLoad' }), j.loadMs ?? 20000), over = false
-    const end = r => { if (over) return; over = true; clearTimeout(t); w.terminate(); port.postMessage({ ...r, id: j.id }) }
+    let t = setTimeout(() => end({ phase: 'slowLoad' }), j.loadMs ?? 20000), loaded = false, over = false
+    const end = r => { if (over) return; over = true; clearTimeout(t); w.terminate(); port.postMessage(clean(r, j.id)) }
+    // One order only: loaded once, then one last reply. The clock is never started again.
     w.onmessage = ({ data: r }) => {
       if (r?.box !== 1) return
-      if (r.phase === 'loaded') { clearTimeout(t); t = setTimeout(() => end({ phase: 'slow' }), j.runMs ?? 2000) } else end(r)
+      if (!loaded && r.phase === 'loaded') {
+        loaded = true
+        clearTimeout(t)
+        t = setTimeout(() => end({ phase: 'slow' }), j.runMs ?? 2000)
+      } else if ((loaded ? ['done', 'threw'] : ['typo', 'load']).includes(r.phase)) end(r)
     }
-    w.onerror = x => end({ phase: 'load', msg: x.message || 'The worker stopped' })
+    w.onerror = x => { if (!loaded) end({ phase: 'load', msg: x.message || 'The worker stopped' }) }
     w.postMessage(j)
   }
   port.postMessage({ ready: true })

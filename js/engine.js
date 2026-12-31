@@ -32,7 +32,7 @@ function result(kind, reply, cause, want) {
 export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {
   const queue = rows.flatMap((r, i) => r.state === 'wait' ? [i] : []).reverse()
   const stopper = new AbortController(), pending = new Map()
-  let done = rows.length - queue.length, over = false, paused = null, sent = 0, frame, port, boxTimer, settle
+  let done = rows.length - queue.length, over = false, paused = null, ready = false, sent = 0, frame, port, boxTimer, settle
   const finished = new Promise(resolve => { settle = resolve })
 
   function finish(end, why = null, msg = null) {
@@ -75,7 +75,7 @@ export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {
   async function work() {
     const lane = async () => { while (!over && !paused && queue.length) await one(queue.shift()) }
     await Promise.all(Array.from({ length: Math.min(lanes(), queue.length) }, lane))
-    finish(paused ? 'paused' : 'done', paused)
+    finish(paused || done < rows.length ? 'paused' : 'done', paused)
   }
 
   onCount(done, rows.length)
@@ -91,7 +91,11 @@ export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {
       const channel = new MessageChannel()
       port = channel.port1
       port.onmessage = ({ data }) => {
-        if (data.ready) { clearTimeout(boxTimer); work() } else pending.get(data.id)?.(data)
+        if (!data.ready) return pending.get(data.id)?.(data)
+        if (ready) return
+        ready = true
+        clearTimeout(boxTimer)
+        work()
       }
       frame.contentWindow.postMessage('open', '*', [channel.port2])
     }

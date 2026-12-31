@@ -31,10 +31,13 @@ export const couldNot = n => `${n} could not run`
 export function partial(end, why, done, total) {
   if (why === 'noBox') return "This browser can't open the closed box, so nothing was run."
   if (why === 'busy') return `jsDelivr asks us to slow down. We stopped after ${done} of ${total} releases.`
-  return `${end === 'stopped' ? 'Stopped' : 'The connection stopped'} after ${done} of ${total} releases. What you see is only that part.`
+  return `${why === 'network' ? 'The connection stopped' : 'Stopped'} after ${done} of ${total} releases. What you see is only that part.`
 }
 
-export const typo = msg => `Your code has a typo: ${msg.replace(/^SyntaxError: /, '')}. We can run plain JavaScript only.`
+export const typo = msg => {
+  const what = String(msg ?? '').replace(/^SyntaxError: /, '')
+  return `Your code has a typo${what && `: ${what}`}. We can run plain JavaScript only.`
+}
 export const refusal = ({ problem, what }) => problem === 'part'
   ? `${what} is an extra part of the package. We can only run the package itself.`
   : `This code also needs ${what}. We can run one package at a time.`
@@ -94,8 +97,16 @@ export const NOTE = {
 
 export const checked = (total, major, seconds) => `${plural(total, 'release')}${major === null ? '' : ` of ${major}.x`} checked in ${seconds} seconds.`
 
+// No claim about the releases is made while one still waits.
+function unfinished(rows) {
+  const waiting = rows.filter(r => r.state === 'wait').length
+  return waiting ? partial('stopped', null, rows.length - waiting, rows.length) : ''
+}
+
 // groups: [{ major, rows }] with rows oldest first. left counts the test releases of those majors.
 export function lifeWords({ groups, newest, left, want, seconds }) {
+  const early = unfinished(groups.flatMap(g => g.rows))
+  if (early) return { headline: early, lines: [], facts: [], notes: [] }
   const stories = groups.map(g => ({ ...g, story: life(g.rows) }))
   const rows = groups.flatMap(g => g.rows), one = stories.length === 1
   const count = state => rows.filter(r => r.state === state).length
@@ -123,6 +134,8 @@ const answered = groups => !groups.length ? CANNOT : groups.length === 1 ? same(
 // The same output has the same letter everywhere on the page. A story never crosses a major version.
 export function changeWords({ groups, left, seconds }) {
   const rows = groups.flatMap(g => g.rows), one = groups.length === 1
+  const early = unfinished(rows)
+  if (early) return { headline: early, lines: [], parts: groups.map(() => []), letters: rows.map(() => ''), facts: [], notes: [] }
   const every = changes(rows)
   const names = new Map(every.groups.map(g => [g.out, letter(g.letter)]))
   const stories = groups.map(g => ({
