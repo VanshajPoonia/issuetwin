@@ -126,3 +126,21 @@ test('where it changed, across majors', () => {
   assert.equal(all([outs(['a'], 1), outs(['b'], 2)]).headline, 'Same answer inside each major version.')
   assert.equal(all([outs(['a'], 1), outs(['a'], 2)]).headline, 'Same answer in every release that could run.')
 })
+
+const line = s => ({ rows: [...s].map((c, i) => ({ v: `1.${i}.0`, state: { o: 'ok', b: 'bug', n: 'none', w: 'wait' }[c] })) })
+const updated = (lines, options = {}) => words.updateWords({ lines: lines.map(line), ran: 3, left: 0, seconds: '1.0', ...options })
+
+test('update lines and headlines', () => {
+  const found = updated(['owo', 'oob', 'onb', 'bob', 'boo', 'bnno', 'nob', 'oon'])
+  assert.deepEqual(found.lines, ['Still true.', 'Breaks in 1.2.0.', 'Breaks between 1.0.0 and 1.2.0.', 'Was already false and still is.', 'Was false. True again in 1.1.0.', 'Was false. True again by 1.3.0.', "Could not run on 1.0.0. We don't know.", "Could not run on 1.2.0. We don't know."])
+  assert.equal(found.headline, '2 of 8 lines break.')
+  assert.equal(updated(['oob', 'owo', 'owo']).headline, '1 of 3 lines breaks.')
+  assert.equal(updated(['ob']).headline, '1 of 1 line breaks.')
+  assert.equal(updated(['owo', 'boo', 'bob']).headline, 'Nothing you wrote breaks. We only checked your 3 lines.')
+  assert.equal(updated(['no', 'on', 'oo']).headline, "We can't say. 2 of 3 lines could not run.")
+  assert.deepEqual(updated(['oo'], { left: 2 }).notes, ['2 test releases were left out.'])
+  assert.deepEqual(updated(['oo']).facts, ['3 releases checked in 1.0 seconds.'])
+  assert.equal(words.UPDATE.missing('9.9.9'), 'npm has no 9.9.9 of this package.')
+  assert.equal(words.UPDATE.lower, 'The new version must be higher than yours.')
+  assert.equal(words.UPDATE.remove(2), 'Remove line 2')
+})

@@ -1,6 +1,6 @@
 // Small page pieces the three sections share. Text only ever goes in as text.
 import { startRun } from './engine.js'
-import { BUTTON, jarText } from './words.js'
+import { BUTTON, jarText, couldNot } from './words.js'
 
 export function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props)
@@ -31,6 +31,15 @@ export function paint(li, row, letter) {
 }
 
 export const jarList = items => el('ol', { className: 'jars' }, ...items)
+
+export const notes = list => list.length ? el('ul', { className: 'notes' }, ...list.map(n => el('li', {}, n))) : null
+
+// Why releases could not run, one line for each reason.
+export function reasons(rows) {
+  const by = new Map(), unknown = rows.filter(r => r.state === 'none')
+  for (const r of unknown) by.set(r.why, [...by.get(r.why) ?? [], r.v])
+  return unknown.length ? el('details', {}, el('summary', {}, couldNot(unknown.length)), el('ul', {}, ...[...by].map(([why, list]) => el('li', {}, `${why}: ${list.join(', ')}`)))) : null
+}
 
 export function inBox(job, signal) {
   const run = startRun(job)

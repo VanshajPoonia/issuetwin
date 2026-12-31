@@ -3,7 +3,7 @@ import { load, majors } from './registry.js'
 import { prepare } from './imports.js'
 import { parse } from './versions.js'
 import * as words from './words.js'
-import { el, grow, jar, paint, jarList, inBox, mainButton } from './ui.js'
+import { el, grow, jar, paint, jarList, notes, reasons, inBox, mainButton } from './ui.js'
 
 const EXAMPLES = {
   key: { pkg: 'lodash', major: '4', code: "(m.zipObjectDeep(['__proto__.jar'],[1]), ({}).jar) === undefined" },
@@ -108,13 +108,6 @@ async function ready(signal) {
   return { way: how, pkg: name, code: made.code, source, want: want.value, newest, groups, rows, left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0 }
 }
 
-function reasons(rows) {
-  const by = new Map()
-  for (const r of rows) if (r.state === 'none') by.set(r.why, [...by.get(r.why) ?? [], r.v])
-  const total = rows.filter(r => r.state === 'none').length
-  return total ? el('details', {}, el('summary', {}, words.couldNot(total)), el('ul', {}, ...[...by].map(([why, list]) => el('li', {}, `${why}: ${list.join(', ')}`)))) : null
-}
-
 // The newest release once more. Another answer means the code changes by itself.
 async function changesByItself(job, signal) {
   const newest = job.rows.findLast(r => r.out != null)
@@ -123,8 +116,6 @@ async function changesByItself(job, signal) {
   await inBox({ pkg: job.pkg, rows: [{ v: newest.v, state: 'wait' }], kind: 'code', code: job.code, onRow: (i, r) => { again = r.out }, onCount: () => {} }, signal)
   return again !== newest.out
 }
-
-const notes = list => list.length ? el('ul', { className: 'notes' }, ...list.map(n => el('li', {}, n))) : null
 
 function showChanges(job, lists, jars, random) {
   const found = words.changeWords({ groups: job.groups, left: job.left, seconds: (job.ms / 1000).toFixed(1) })

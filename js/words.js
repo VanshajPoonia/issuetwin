@@ -1,5 +1,5 @@
 // Every sentence that depends on a result.
-import { life, changes } from './story.js'
+import { life, changes, update } from './story.js'
 
 export const REASON = {
   noBrowser: 'no browser build',
@@ -147,5 +147,37 @@ export function changeWords({ groups, left, seconds }) {
     letters: rows.map(r => r.out == null ? '' : names.get(r.out)),
     facts: [`${checked(rows.length, one ? groups[0].major : null, seconds)}${none ? ` ${couldNot(none)}.` : ''}`],
     notes: [groups.some(g => backwards(g.rows)) && NOTE.order, left > 0 && NOTE.left(left)].filter(Boolean)
+  }
+}
+
+export const UPDATE = {
+  missing: v => `npm has no ${v} of this package.`,
+  lower: 'The new version must be higher than yours.',
+  line: 'This must stay true',
+  remove: n => `Remove line ${n}`
+}
+
+function verdict(rows) {
+  const found = update(rows), v = i => rows[i].v
+  if (found.verdict === 'unknown') return `Could not run on ${v(rows[0].state === 'ok' || rows[0].state === 'bug' ? rows.length - 1 : 0)}. We don't know.`
+  if (found.verdict === 'same') return 'Still true.'
+  if (found.verdict === 'stillFalse') return 'Was already false and still is.'
+  if (found.verdict === 'fixed') return `Was false. True again ${found.sure ? 'in' : 'by'} ${v(found.at)}.`
+  return found.sure ? `Breaks in ${v(found.at)}.` : `Breaks between ${v(found.after)} and ${v(found.at)}.`
+}
+
+// lines: [{ rows }] with the version you have first and the one you want last.
+export function updateWords({ lines, ran, left, seconds }) {
+  const kinds = lines.map(l => update(l.rows).verdict), count = kind => kinds.filter(k => k === kind).length
+  const total = `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`
+  const breaks = count('breaks'), unknown = count('unknown')
+  const headline = breaks ? `${breaks} of ${total} ${breaks === 1 ? 'breaks' : 'break'}.`
+    : unknown ? `We can't say. ${unknown} of ${total} could not run.`
+      : `Nothing you wrote breaks. We only checked your ${total}.`
+  return {
+    headline,
+    lines: lines.map(l => verdict(l.rows)),
+    facts: [checked(ran, null, seconds)],
+    notes: [left > 0 && NOTE.left(left)].filter(Boolean)
   }
 }

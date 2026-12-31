@@ -134,6 +134,34 @@ export default async function ({ browser, check }) {
     await context.close()
   })
 
+  await check('update: ends first, the middle only for a line that changed', async () => {
+    const { context, page, net } = await setup({ jar: meta(list(8)) }, (pkg, v) => `export default () => ${n(v)}`)
+    await page.click('nav a[data-see="update"]')
+    await page.fill('#updatePkg', 'jar')
+    await page.fill('#updateFrom', '1.0.1')
+    await page.fill('#updateLines textarea', 'm() < 5')
+    await page.click('#updateAdd')
+    await page.fill('#updateLines textarea >> nth=1', 'm() > 0')
+    await page.click('#updateGo')
+    await settled(page, '#updateGo')
+    assert.equal(await text(page, '#updateSay'), '1 of 2 lines breaks.')
+    assert.deepEqual(await page.locator('#updateBody strong').allTextContents(), ['Breaks in 1.0.5.', 'Still true.'])
+    const asked = net.releases().map(u => /@1\.0\.(\d)/.exec(u)[1])
+    const batch = (a, b) => asked.slice(a, b).sort().join('')
+    assert.deepEqual([batch(0, 2), batch(2, 4), batch(4)], ['17', '17', '23456'], 'two ends for each line, then the middle of the first')
+    for (const [have, want, said] of [['9.9.9', '', 'npm has no 9.9.9 of this package.'], ['1.0.5', '1.0.2', 'The new version must be higher than yours.']]) {
+      await page.fill('#updateFrom', have)
+      await page.fill('#updateTo', want)
+      await page.click('#updateGo')
+      await settled(page, '#updateGo')
+      assert.equal(await text(page, '#updateSay'), said)
+    }
+    for (let i = 0; i < 3; i++) await page.click('#updateAdd')
+    assert.equal(await page.locator('#updateLines textarea').count(), 5)
+    assert.ok(await page.locator('#updateAdd').isHidden())
+    await context.close()
+  })
+
   await check('no frame stays after done, stop, pause or leaving', async () => {
     let mode = 'ok'
     const { context, page } = await setup({ jar: meta(list(3)) }, async () => {

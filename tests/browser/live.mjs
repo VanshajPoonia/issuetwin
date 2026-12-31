@@ -69,6 +69,19 @@ export default async function ({ browser, check }) {
     return `${headline} ${titles.join(' | ')} | ${outputs.map(o => o.slice(0, 60).replace(/\n/g, ' / ')).join(' then ')}`
   })
 
+  await live('update lodash 4.16.6 to 4.17.0', async page => {
+    await page.click('nav a[data-see="update"]')
+    await page.fill('#updatePkg', 'lodash')
+    await page.fill('#updateFrom', '4.16.6')
+    await page.fill('#updateTo', '4.17.0')
+    await page.fill('#updateLines textarea', "m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1")
+    await page.click('#updateGo')
+    await settled(page, '#updateGo')
+    const line = await page.locator('#updateBody strong').textContent()
+    assert.equal(line, 'Breaks in 4.17.0.')
+    return `${await text(page, '#updateSay')} ${line}`
+  })
+
   await live('express, newest', async page => {
     await page.fill('#lifePkg', 'express')
     await page.fill('#lifeLine', "typeof m === 'function'")

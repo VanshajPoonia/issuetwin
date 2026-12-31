@@ -70,6 +70,25 @@
   <section id="update" hidden>
     <h1 tabindex="-1">Will this update break me?</h1>
     <p class="lead">Write what must stay true. We run it on your version and on the new one.</p>
+    <form id="updateForm" novalidate>
+      <label class="field">Package<input id="updatePkg" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="pair">
+        <label class="field">You have<input id="updateFrom" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <div class="field">
+          <label for="updateTo">You want</label>
+          <input id="updateTo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="updateToHelp">
+          <span class="help" id="updateToHelp">Empty means the newest one</span>
+        </div>
+      </div>
+      <div class="fields" id="updateLines"></div>
+      <div><button type="button" class="quiet" id="updateAdd">Add a line</button></div>
+    </form>
+    <div class="bar"><button class="main" type="submit" form="updateForm" id="updateGo">Check the update</button></div>
+    <div class="results">
+      <p class="say" role="status" id="updateSay"></p>
+      <div class="results" id="updateBody"></div>
+    </div>
+    <p class="key" id="updateKey" hidden>A beetle means the line failed. An empty jar is healthy. A dashed jar could not run, so we don't know.</p>
   </section>
 
   <section id="project" hidden>

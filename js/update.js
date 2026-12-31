@@ -1,0 +1,161 @@
+// Part 2: what must stay true, on the version you have and on the one you want.
+import { load } from './registry.js'
+import { prepare } from './imports.js'
+import { compare, parse } from './versions.js'
+import * as words from './words.js'
+import { el, grow, jar, jarList, notes, reasons, inBox, mainButton } from './ui.js'
+
+const MOST = 5
+const $ = id => document.getElementById(id)
+const form = $('updateForm'), pkg = $('updatePkg'), from = $('updateFrom'), to = $('updateTo'), list = $('updateLines'), add = $('updateAdd')
+const say = $('updateSay'), body = $('updateBody'), key = $('updateKey')
+let resume = null, made = 0
+
+const areas = () => [...list.querySelectorAll('textarea')]
+const known = row => row.state === 'ok' || row.state === 'bug'
+
+// Numbers follow the order on screen. One line alone cannot be removed.
+function number() {
+  const all = [...list.children]
+  all.forEach((field, i) => {
+    const remove = field.querySelector('button')
+    remove.textContent = words.UPDATE.remove(i + 1)
+    remove.hidden = all.length === 1
+  })
+  add.hidden = all.length >= MOST
+}
+
+function addLine(source = '') {
+  const id = `updateLine${++made}`
+  const area = el('textarea', { id, rows: 1, spellcheck: false, value: source })
+  area.setAttribute('autocapitalize', 'off')
+  const remove = el('button', { type: 'button', className: 'quiet' })
+  const field = el('div', { className: 'field' }, el('label', { htmlFor: id }, words.UPDATE.line), area, el('div', {}, remove))
+  remove.onclick = () => {
+    const at = [...list.children].indexOf(field)
+    field.remove()
+    number()
+    forget()
+    areas()[Math.max(at - 1, 0)].focus()
+  }
+  list.append(field)
+  number()
+  grow(area)
+  return area
+}
+
+function forget() {
+  resume = null
+  button.reset()
+}
+
+function clear() {
+  forget()
+  say.textContent = ''
+  body.replaceChildren()
+}
+
+export function fill({ pkg: name, from: have, to: want = '', codes }) {
+  clear()
+  pkg.value = name
+  from.value = have
+  to.value = want
+  list.replaceChildren()
+  for (const source of codes.slice(0, MOST)) addLine(source)
+}
+
+async function ready(signal) {
+  const name = pkg.value.trim(), have = from.value.trim().replace(/^v/, ''), sources = areas().map(a => a.value.trim()).filter(Boolean)
+  body.replaceChildren()
+  say.textContent = ''
+  const empty = !name ? pkg : !have ? from : !sources.length ? areas()[0] : null
+  if (empty) return empty.focus()
+  const lines = sources.map(source => ({ source, ...prepare(source, name) }))
+  const refused = lines.find(l => l.problem)
+  if (refused) { say.textContent = words.refusal(refused); return }
+  say.textContent = words.RUNNING
+  let found
+  try {
+    found = await load(name, { signal })
+  } catch (e) {
+    if (!signal.aborted && !words.ERROR[e.code]) throw e
+    if (signal.reason !== 'replaced') say.textContent = signal.aborted ? '' : words.ERROR[e.code](name)
+    return
+  }
+  const every = [...found.rows, ...found.left]
+  const want = to.value.trim().replace(/^v/, '') || (found.rows.some(r => r.v === found.latest) ? found.latest : found.rows.at(-1).v)
+  const first = every.find(r => r.v === have), last = every.find(r => r.v === want)
+  if (!first || !last) { say.textContent = words.UPDATE.missing(first ? want : have); return }
+  if (compare(want, have) <= 0) { say.textContent = words.UPDATE.lower; return }
+  const between = r => compare(r.v, have) > 0 && compare(r.v, want) < 0
+  const releases = [first, ...found.rows.filter(between), last]
+  for (const line of lines) line.rows = releases.map(r => ({ ...r, state: r.gone ? 'none' : 'wait', why: r.gone ? words.REASON.gone : '' }))
+  return { pkg: name, from: have, to: want, lines, left: found.left.filter(r => parse(r.v) && between(r)).length, ms: 0 }
+}
+
+// The two ends of every line first. Then the middle, only for lines whose ends differ.
+function plan(lines) {
+  const ends = lines.map(line => ({ line, rows: [line.rows[0], line.rows.at(-1)] }))
+  const changed = () => lines.filter(l => known(l.rows[0]) && known(l.rows.at(-1)) && l.rows[0].state !== l.rows.at(-1).state).map(line => ({ line, rows: line.rows }))
+  return { ends, changed }
+}
+
+function show(job) {
+  const ran = job.lines.flatMap(l => l.rows.filter(known).map(r => r.v))
+  const found = words.updateWords({ lines: job.lines, ran: new Set(ran).size, left: job.left, seconds: (job.ms / 1000).toFixed(1) })
+  say.textContent = found.headline
+  const cards = job.lines.map((line, i) => el('li', {},
+    el('pre', {}, line.source), el('p', {}, el('strong', {}, found.lines[i])),
+    jarList(line.rows.filter(r => r.state !== 'wait').map(jar)), reasons(line.rows)))
+  key.hidden = false
+  body.replaceChildren(...[el('ol', { className: 'cards' }, ...cards), ...found.facts.map(f => el('p', {}, f)), notes(found.notes), key].filter(Boolean))
+}
+
+async function run(signal) {
+  const job = resume ?? await ready(signal)
+  if (!job || signal.reason === 'replaced') return
+  resume = null
+  const { ends, changed } = plan(job.lines)
+  const bar = el('progress', { max: 1, value: 0, ariaLabel: words.RUNNING }), count = el('p')
+  say.textContent = words.RUNNING
+  body.replaceChildren(bar, count)
+
+  const planned = new Set(ends.flatMap(e => e.rows))
+  const done = () => [...planned].filter(r => r.state !== 'wait').length
+  const tell = () => { bar.max = planned.size; bar.value = done(); count.textContent = words.progress(done(), planned.size) }
+  const started = performance.now()
+  let end = { end: 'done' }
+  for (const stage of [() => ends, changed]) {
+    const parts = stage()
+    for (const part of parts) for (const r of part.rows) planned.add(r)
+    tell()
+    for (const { line, rows } of parts) {
+      end = await inBox({
+        pkg: job.pkg, rows, kind: 'line', code: line.code, want: 'true',
+        onRow: (i, result) => { Object.assign(rows[i], result); tell() }, onCount: () => {}
+      }, signal)
+      if (end.end !== 'done') break
+    }
+    if (end.end !== 'done') break
+  }
+  job.ms += performance.now() - started
+  if (signal.reason === 'replaced') return
+
+  if (end.end === 'done') return show(job)
+  body.replaceChildren()
+  if (end.end === 'typo') { say.textContent = words.typo(end.msg); return }
+  say.textContent = words.partial(end.end, end.why, done(), planned.size)
+  if (end.why === 'noBox') return
+  resume = job
+  return words.BUTTON.rest
+}
+
+const button = mainButton(form, $('updateGo'), run)
+export const stop = button.stop
+
+addLine()
+add.onclick = () => { forget(); addLine().focus() }
+form.addEventListener('input', e => {
+  forget()
+  if (e.target.tagName === 'TEXTAREA') grow(e.target)
+})
