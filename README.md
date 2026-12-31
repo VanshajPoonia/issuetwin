@@ -1,5 +1,61 @@
 # IssueTwin
 
-When was this bug born? Run your code on every release of an npm package in your browser.
+When was this bug born? Run your code on every release of an npm package. It all happens in your browser.
 
-Run `npm start` and open http://127.0.0.1:8940/
+## What it does
+
+- **Born when?** Write one line that should be true. See the releases where it failed. Or paste code and see where its answer changed.
+- **Update.** Write what must stay true. See if the new version breaks it.
+- **My project.** Paste a lockfile or `package.json`. We compare it with our list of 3 bugs.
+
+## Run it
+
+```
+npm start
+```
+
+Then open http://127.0.0.1:8940/. There is nothing to install and nothing to build.
+
+## The closed box
+
+Your code runs in a sandboxed frame with no origin. Each release gets a fresh worker. The code has no storage and no cookies. It cannot reach the host of this page. It can still ask jsDelivr for packages.
+
+Code can lie about its own result. It can use a lot of memory for 2 seconds. Only run code you have read.
+
+`box.html` must not get `'self'` back in its `script-src`. With it pasted code could send requests to our own host. The box test catches that.
+
+## Limits
+
+- Only packages that run in a browser. No TypeScript. One package at a time.
+- A package can bring other packages along. Those are always the newest fitting ones.
+- Only tried in Chrome. Safari and Firefox are not tried. A real phone with little memory is not tried either.
+
+## Add a bug
+
+1. Add one object to `bugs/list.json`.
+2. Run `npm run confirm`.
+3. Commit both files.
+
+Run it again before every publish. If an old release changed its answer the command stops. `npm run confirm -- --accept` keeps the new answers.
+
+## Tests
+
+`npm test` needs no network.
+
+`npm run browser` needs Chrome and Playwright. It never opens a window. Set `PLAYWRIGHT_FROM` to a `package.json` that can load `@playwright/test`. The parts are `box`, `cases`, `share`, `project`, `ui` and `live`. Name some to run only those:
+
+```
+npm run browser -- box cases
+```
+
+Only the `live` and `ui` parts talk to npm and jsDelivr.
+
+## Before publishing
+
+- Send `Content-Security-Policy: sandbox allow-scripts` for `box.html`.
+- Send `frame-ancestors 'none'` for the page.
+- Change the default `PLAYWRIGHT_FROM` in `tests/browser.mjs` and `tools/confirm.mjs`. It points at a folder on one machine.
+
+## Licence
+
+MIT for the code. The Onest font is under the SIL Open Font License.

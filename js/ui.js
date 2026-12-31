@@ -34,6 +34,13 @@ export function paint(li, row, letter) {
 
 export const jarList = items => el('ol', { className: 'jars' }, ...items)
 
+// Lays nodes out without taking out the ones already in place, so no beetle drops twice.
+export function arrange(parent, nodes) {
+  const wanted = nodes.filter(Boolean)
+  for (const child of [...parent.children]) if (!wanted.includes(child)) child.remove()
+  wanted.forEach((node, i) => { if (parent.children[i] !== node) parent.insertBefore(node, parent.children[i] ?? null) })
+}
+
 export const notes = list => list.length ? el('ul', { className: 'notes' }, ...list.map(n => el('li', {}, n))) : null
 
 // Why releases could not run, one line for each reason.

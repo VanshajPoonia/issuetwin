@@ -16,7 +16,7 @@ async function read(response) {
   }
 }
 
-export function trim(name, meta) {
+function trim(name, meta) {
   const versions = meta.versions ?? {}, time = meta.time ?? {}
   const rows = [...new Set([...Object.keys(versions), ...Object.keys(time)])].filter(v => parse(v)).sort(compare)
     .map(v => ({ v, date: time[v] ?? null, deprecated: Boolean(versions[v]?.deprecated), gone: !Object.hasOwn(versions, v) }))

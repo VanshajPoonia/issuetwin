@@ -65,6 +65,16 @@ export default async function ({ browser, check }) {
     await context.close()
   })
 
+  await check('All releases stays All releases in the link', async () => {
+    const { context, page } = await setup()
+    await page.selectOption('#lifeReleases', 'all')
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    await page.getByRole('button', { name: 'Copy the link' }).click()
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /&major=all&/)
+    await context.close()
+  })
+
   await check('a refused clipboard shows the text to copy', async () => {
     const { context, page } = await setup()
     await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(Error('no')) })

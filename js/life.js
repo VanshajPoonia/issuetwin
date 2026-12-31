@@ -3,7 +3,7 @@ import { load, majors } from './registry.js'
 import { prepare } from './imports.js'
 import { parse } from './versions.js'
 import * as words from './words.js'
-import { el, grow, jar, paint, jarList, notes, reasons, inBox, mainButton, after } from './ui.js'
+import { el, grow, jar, paint, jarList, arrange, notes, reasons, inBox, mainButton, after } from './ui.js'
 
 const EXAMPLES = {
   key: { pkg: 'lodash', major: '4', code: "(m.zipObjectDeep(['__proto__.jar'],[1]), ({}).jar) === undefined" },
@@ -107,7 +107,7 @@ async function ready(signal) {
   const rows = found.rows.filter(r => picked.includes(majorOf(r)))
     .map(r => ({ ...r, state: r.gone ? 'none' : 'wait', why: r.gone ? words.REASON.gone : '' }))
   const groups = picked.map(major => ({ major, rows: rows.filter(r => majorOf(r) === major) }))
-  return { way: how, pkg: name, code: made.code, source, want: want.value, newest, groups, rows, left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0 }
+  return { way: how, pkg: name, code: made.code, source, want: want.value, all: wanted === 'all', newest, groups, rows, left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0 }
 }
 
 // The newest release once more. Another answer means the code changes by itself.
@@ -120,7 +120,7 @@ async function changesByItself(job, signal) {
 }
 
 // The link names the major that was run, so it says the same thing next year.
-const share = job => ({ see: 'life', way: job.way, pkg: job.pkg, major: job.groups.length > 1 ? 'all' : String(job.groups[0].major), want: job.want, codes: [job.source] })
+const share = job => ({ see: 'life', way: job.way, pkg: job.pkg, major: job.all ? 'all' : String(job.groups[0].major), want: job.want, codes: [job.source] })
 const afterResult = (job, found, extra, copy) => after({
   share: share(job), copy,
   report: { headline: found.headline, lines: found.lines, facts: found.facts, code: job.source, ...extra },
@@ -136,7 +136,7 @@ function showChanges(job, lists, jars, random) {
   const groups = lists.flatMap((list, i) => [found.lines[i] ? el('p', {}, found.lines[i]) : null, list, answers(found.parts[i])])
   const said = [...found.notes, ...random ? [words.NOTE.random] : []]
   const buttons = afterResult(job, found, { parts: found.parts.flat(), notes: said }, !random)
-  body.replaceChildren(...[...found.facts.map(f => el('p', {}, f)), notes(said), ...groups, KEYS.changes, reasons(job.rows), buttons].filter(Boolean))
+  arrange(body, [...found.facts.map(f => el('p', {}, f)), notes(said), ...groups, KEYS.changes, reasons(job.rows), buttons])
 }
 
 function show(job, lists) {
@@ -145,7 +145,7 @@ function show(job, lists) {
   const parts = [...found.facts.map(f => el('p', {}, f)), notes(found.notes)].filter(Boolean)
   const jars = lists.flatMap((list, i) => found.lines[i] ? [el('p', {}, found.lines[i]), list] : [list])
   const buttons = afterResult(job, found, { notes: found.notes }, true)
-  body.replaceChildren(...found.lines.length ? [...jars, ...parts] : [...parts, ...jars], KEYS.true, ...[reasons(job.rows), buttons].filter(Boolean))
+  arrange(body, [...found.lines.length ? [...jars, ...parts] : [...parts, ...jars], KEYS.true, reasons(job.rows), buttons])
 }
 
 async function run(signal) {
@@ -180,7 +180,7 @@ async function run(signal) {
   say.textContent = words.partial(end.end, end.why, done, rows.length)
   if (end.why === 'noBox') { body.replaceChildren(); return }
   resume = job
-  body.replaceChildren(...lists, key)
+  arrange(body, [...lists, key])
   return words.BUTTON.rest
 }
 

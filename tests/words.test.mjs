@@ -14,6 +14,11 @@ test('the page text has no dash and no hyphen word', () => {
   for (const line of html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, '\n').split('\n')) plain(line, 'index.html')
 })
 
+test('the README has no dash and no hyphen word outside its code', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  for (const line of readme.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/https?:\S+/g, '').split('\n')) plain(line.replace(/^\s*- /, ''), 'README.md')
+})
+
 const words = await import('../js/words.js')
 
 // Every string literal in words.js is something a person may read.

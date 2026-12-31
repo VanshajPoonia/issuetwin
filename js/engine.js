@@ -5,7 +5,7 @@ import { REASON } from './words.js'
 const WAIT = { network: 1000, busy: 5000 }
 const lanes = () => matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4 ? 3 : 8
 const camel = pkg => pkg.replace(/^@[^/]*\//, '').replace(/[^\w$]+([\w$])?/g, (_, c) => c?.toUpperCase() ?? '')
-export const releaseUrl = (pkg, v) => `https://cdn.jsdelivr.net/npm/${pkg}@${v}/+esm`
+const releaseUrl = (pkg, v) => `https://cdn.jsdelivr.net/npm/${pkg}@${v}/+esm`
 
 // Why did a release not load? The box cannot tell, so the page asks jsDelivr once.
 async function probe(url, signal) {

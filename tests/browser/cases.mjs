@@ -162,6 +162,27 @@ export default async function ({ browser, check }) {
     await context.close()
   })
 
+  await check('typo, another package, a release taken off npm and no box', async () => {
+    const jar = meta(list(4))
+    delete jar.versions['1.0.1']
+    const { context, page, net } = await setup({ jar }, () => gives(true))
+    const press = async code => {
+      await run(page, { pkg: 'jar', code })
+      await settled(page)
+      return text(page, '#lifeSay')
+    }
+    assert.match(await press('m( ==='), /^Your code has a typo: .+\. We can run plain JavaScript only\.$/)
+    assert.equal(net.releases().length, 0)
+    assert.equal(await press("require('assert')"), 'This code also needs assert. We can run one package at a time.')
+    assert.equal(await press("require('jar/fp')"), 'jar/fp is an extra part of the package. We can only run the package itself.')
+    assert.equal(await press('m()'), 'Healthy in all 3 releases that could run.')
+    assert.match(await page.locator('#lifeBody details').textContent(), /taken off npm: 1\.0\.1$/)
+    await context.route('**/js/box.js', route => route.abort())
+    assert.equal(await press('m()'), "This browser can't open the closed box, so nothing was run.")
+    assert.equal(await frames(page), 0)
+    await context.close()
+  })
+
   await check('no frame stays after done, stop, pause or leaving', async () => {
     let mode = 'ok'
     const { context, page } = await setup({ jar: meta(list(3)) }, async () => {

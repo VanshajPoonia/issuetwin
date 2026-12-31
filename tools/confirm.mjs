@@ -47,7 +47,9 @@ export async function confirm({ page, list = root('list.json'), out = root('chec
     checked.push({ ...entry, checkedOn, releases: found.releases })
   }
   if (changed && !accept) { log(`${changed} old answers changed. Run again with --accept to keep the new ones.`); return false }
-  await writeFile(`${out}.tmp`, `${JSON.stringify(checked, null, 1)}\n`)
+  // Each release map stays on one line, so the file stays short as bugs are added.
+  const written = JSON.stringify(checked, null, 1).replace(/"releases": \{[^}]*\}/g, map => map.replace(/\n\s*/g, ' '))
+  await writeFile(`${out}.tmp`, `${written}\n`)
   await rename(`${out}.tmp`, out)
   log(`wrote ${checked.length} bugs, checked on ${checkedOn}`)
   return true

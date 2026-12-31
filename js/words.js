@@ -43,7 +43,7 @@ const JAR = { bug: 'the bug is alive', ok: 'healthy', ran: 'it ran', none: 'coul
 export const jarText = (row, letter) => `${row.v}, ${letter ? `answer ${letter}` : JAR[row.state]}${row.deprecated ? ', deprecated' : ''}`
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-export const day = date => { const d = new Date(date); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` }
+const day = date => { const d = new Date(date); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` }
 
 function age(from, to) {
   const a = new Date(from), b = new Date(to)
