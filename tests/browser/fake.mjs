@@ -45,3 +45,16 @@ export const engine = (page, job) => page.evaluate(async job => {
   const end = await startRun({ ...job, rows, onRow: (i, r) => { got[i] = r }, onCount: () => {} }).finished
   return { ...end, got }
 }, job)
+
+export const text = async (page, at) => (await page.locator(at).textContent()).trim()
+export const frames = page => page.locator('iframe').count()
+
+// Fills part 1 and presses the button.
+export async function run(page, { pkg, code }) {
+  await page.fill('#lifePkg', pkg)
+  await page.fill('#lifeLine', code)
+  await page.click('#lifeGo')
+}
+
+// Waits until the button of a section is no longer Stop.
+export const settled = (page, button = '#lifeGo') => page.waitForFunction(at => document.querySelector(at).textContent !== 'Stop', button, { timeout: 60000 })

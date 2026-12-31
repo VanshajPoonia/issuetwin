@@ -13,3 +13,86 @@ test('the page text has no dash and no hyphen word', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   for (const line of html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, '\n').split('\n')) plain(line, 'index.html')
 })
+
+const words = await import('../js/words.js')
+
+// Every string literal in words.js is something a person may read.
+test('words.js has no dash and no hyphen word', () => {
+  const source = readFileSync(new URL('../js/words.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/^import .*$/gm, '')
+  for (const [, quote, text] of source.matchAll(/(['"`])((?:\\.|(?!\1).)*)\1/g)) plain(text.replace(/\$\{[^}]*\}/g, ''), `words.js ${quote}`)
+})
+
+const rows = (s, extra = {}) => [...s].map((c, i) => ({ v: `4.${i}.0`, date: `2016-0${i + 1}-15T00:00:00Z`, state: { o: 'ok', b: 'bug', n: 'none' }[c], why: '', ...extra }))
+const say = (s, options = {}) => words.lifeWords({ groups: [{ major: 4, rows: rows(s) }], newest: 4, left: 0, want: 'true', seconds: '2.1', ...options })
+
+test('headlines', () => {
+  const head = s => say(s).headline
+  assert.equal(head('obbo'), 'Born in 4.1.0. Gone in 4.3.0.')
+  assert.equal(head('bbo'), 'First seen in 4.0.0. Gone in 4.2.0.')
+  assert.equal(head('bno'), 'First seen in 4.0.0. Gone by 4.2.0.')
+  assert.equal(head('obonb'), 'Born in 4.1.0. Gone in 4.2.0. Back by 4.4.0. Still alive.')
+  assert.equal(head('obob'), 'Born in 4.1.0. Gone in 4.2.0. Back in 4.3.0. Still alive.')
+  assert.equal(head('obn'), 'Born in 4.1.0. Last seen in 4.1.0. Newer releases could not run.')
+  assert.equal(head('obobob'), 'Born in 4.1.0. Gone in 4.2.0. Back in 4.3.0. Gone in 4.4.0. Back in 4.5.0. Still alive.')
+  assert.equal(head('obobobo'), 'It comes and goes. 3 times in 7 releases.')
+  assert.equal(head('ooo'), 'Healthy in every 4.x release.')
+  assert.equal(head('oon'), 'Healthy in all 2 releases that could run.')
+  assert.equal(head('on'), 'Healthy in the 1 release that could run.')
+  assert.equal(head('nnn'), "This line could not run in any release. So we don't know.")
+  assert.equal(say('ob', { newest: 5 }).headline, 'Born in 4.1.0. Still alive in the newest 4.x.')
+})
+
+test('facts', () => {
+  assert.deepEqual(say('obbo').facts, ['15 February 2016 to 15 April 2016. It lived for 2 months.', '4 releases of 4.x checked in 2.1 seconds. 2 with the bug, 2 healthy, 0 could not run.'])
+  assert.equal(say('ob').facts[0], 'Since 15 February 2016.')
+  assert.equal(say('bno').facts[0], '15 January 2016 to 15 March 2016. It lived for 2 months.')
+  assert.equal(say('obonbo').facts[0], '15 May 2016 to 15 June 2016.')
+  assert.equal(say('ooo').facts.length, 1)
+  assert.match(say('obn').facts[0], /^3 releases/)
+  const long = rows('obbo')
+  long[1].date = '2016-01-29T00:00:00Z'
+  long[3].date = '2020-07-08T00:00:00Z'
+  assert.match(say('', { groups: [{ major: 4, rows: long }] }).facts[0], /^29 January 2016 to 8 July 2020\. It lived for 4 years and 5 months\.$/)
+})
+
+test('notes', () => {
+  assert.deepEqual(say('obbo').notes, [])
+  assert.deepEqual(say('bno').notes, [words.NOTE.by])
+  assert.deepEqual(say('obob').notes, [words.NOTE.again])
+  assert.deepEqual(say('oo', { left: 5 }).notes, ['5 test releases were left out.'])
+  assert.deepEqual(say('oo', { left: 1 }).notes, ['1 test release was left out.'])
+  const back = rows('obbo')
+  back[2].date = '2015-01-01T00:00:00Z'
+  const found = say('', { groups: [{ major: 4, rows: back }] })
+  assert.deepEqual(found.notes, [words.NOTE.order])
+  assert.doesNotMatch(found.facts[0], /lived/)
+  const threw = rows('on')
+  threw[1].threw = 'package'
+  assert.deepEqual(say('', { groups: [{ major: 4, rows: threw }] }).notes, [words.NOTE.threw])
+  assert.deepEqual(say('', { groups: [{ major: 4, rows: threw }], want: 'runs' }).notes, [])
+})
+
+test('all releases give one story for each major', () => {
+  const found = words.lifeWords({ groups: [{ major: 0, rows: rows('bbo') }, { major: 1, rows: rows('ob') }], newest: 1, left: 0, want: 'true', seconds: '1.0' })
+  assert.equal(found.headline, 'Alive in 1 of 2 major versions.')
+  assert.deepEqual(found.lines, ['0.x: First seen in 4.0.0. Gone in 4.2.0.', '1.x: Born in 4.1.0. Still alive.'])
+  assert.deepEqual(found.facts, ['5 releases checked in 1.0 seconds. 3 with the bug, 2 healthy, 0 could not run.'])
+})
+
+test('the other sentences', () => {
+  assert.equal(words.progress(31, 56), '31 of 56 releases')
+  assert.equal(words.many(200), '')
+  assert.equal(words.many(312), '312 releases. This can take a few minutes.')
+  assert.equal(words.couldNot(2), '2 could not run')
+  assert.equal(words.partial('paused', 'network', 31, 56), 'The connection stopped after 31 of 56 releases. What you see is only that part.')
+  assert.equal(words.partial('paused', 'busy', 31, 56), 'jsDelivr asks us to slow down. We stopped after 31 of 56 releases.')
+  assert.equal(words.partial('stopped', null, 31, 56), 'Stopped after 31 of 56 releases. What you see is only that part.')
+  assert.equal(words.partial('paused', 'noBox', 0, 56), "This browser can't open the closed box, so nothing was run.")
+  assert.equal(words.typo('SyntaxError: Unexpected token'), 'Your code has a typo: Unexpected token. We can run plain JavaScript only.')
+  assert.equal(words.refusal({ problem: 'other', what: 'x' }), 'This code also needs x. We can run one package at a time.')
+  assert.equal(words.refusal({ problem: 'part', what: 'x/y' }), 'x/y is an extra part of the package. We can only run the package itself.')
+  assert.equal(words.ERROR.unknown('x'), 'npm does not know “x”.')
+  assert.equal(words.jarText({ v: '4.17.16', state: 'bug' }), '4.17.16, the bug is alive')
+  assert.equal(words.jarText({ v: '1.0.0', state: 'ok', deprecated: true }), '1.0.0, healthy, deprecated')
+  for (const text of Object.values(words.ERROR)) plain(text('x'), 'errors')
+})

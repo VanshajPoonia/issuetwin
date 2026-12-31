@@ -1,0 +1,177 @@
+// The five edge cases against a fake npm and a fake jsDelivr.
+import assert from 'node:assert/strict'
+import { fake, meta, open, run, settled, text, frames } from './fake.mjs'
+
+const list = (n, major = 1) => Array.from({ length: n }, (_, i) => `${major}.0.${i}`)
+const gives = value => `export default () => ${value}`
+const n = v => Number(v.split('.')[2])
+// bug from 1.0.3 to 1.0.49
+const bugged = v => gives(!(n(v) >= 3 && n(v) < 50))
+
+export default async function ({ browser, check }) {
+  async function setup(packages, release, options) {
+    const context = await browser.newContext(options)
+    const net = await fake(context, { packages, release })
+    return { context, net, ...await open(context) }
+  }
+
+  await check('a stopped run leaves nothing in the next one', async () => {
+    const { context, page, errors } = await setup({ slow: meta(list(10)), quick: meta(list(4, 2)) },
+      async (pkg, v) => { if (pkg === 'slow') await new Promise(done => setTimeout(done, 1500)); return gives(true) })
+    await run(page, { pkg: 'slow', code: 'm()' })
+    await page.waitForTimeout(600)
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.match(await text(page, '#lifeSay'), /^Stopped after 0 of 10 releases\./)
+    assert.equal(await frames(page), 0)
+    await run(page, { pkg: 'quick', code: 'm()' })
+    await settled(page)
+    await page.waitForTimeout(1500)
+    assert.equal(await text(page, '#lifeSay'), 'Healthy in every 2.x release.')
+    assert.deepEqual(await page.locator('#lifeBody .jars li span[aria-hidden]:not(.letter)').allTextContents(), list(4, 2))
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  await check('a double click starts one run', async () => {
+    const { context, page, net } = await setup({ jar: meta(list(5)) }, async () => { await new Promise(done => setTimeout(done, 700)); return gives(true) })
+    await page.fill('#lifePkg', 'jar')
+    await page.fill('#lifeLine', 'm()')
+    await page.dblclick('#lifeGo')
+    await page.waitForTimeout(500)
+    assert.deepEqual([await frames(page), await text(page, '#lifeGo')], [1, 'Stop'])
+    await settled(page)
+    assert.equal(net.releases().length, 5)
+    assert.equal(await text(page, '#lifeSay'), 'Healthy in every 1.x release.')
+    await context.close()
+  })
+
+  await check('one press starts 8 workers, 3 on a phone', async () => {
+    const asked = []
+    for (const options of [{}, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]) {
+      let open8 = 0, release
+      const gate = new Promise(done => { release = done })
+      const { context, page } = await setup({ jar: meta(list(20)) }, async () => { open8++; await gate; return gives(true) }, options)
+      await run(page, { pkg: 'jar', code: 'm()' })
+      await page.waitForTimeout(1200)
+      asked.push(open8)
+      release()
+      await settled(page)
+      await context.close()
+    }
+    assert.deepEqual(asked, [8, 3])
+    return asked.join(' and ')
+  })
+
+  await check('429 for release 5 retries once, then pauses and keeps the rows', async () => {
+    let down = true
+    const { context, page, net } = await setup({ jar: meta(list(12)) }, (pkg, v) => down && v === '1.0.4' ? { status: 429, body: '' } : gives(true))
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    const head = await text(page, '#lifeSay')
+    assert.match(head, /^jsDelivr asks us to slow down\. We stopped after (\d+) of 12 releases\.$/)
+    assert.equal(net.releases().filter(u => u.includes('@1.0.4/')).length, 4, 'import and probe, twice')
+    assert.ok(await page.locator('#lifeBody li.ok').count() >= 7)
+    assert.equal(await text(page, '#lifeGo'), 'Run the rest')
+    assert.equal(await frames(page), 0)
+    down = false
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), 'Healthy in every 1.x release.')
+    await context.close()
+    return head
+  })
+
+  await check('404 for one release leaves only that jar dashed', async () => {
+    const { context, page } = await setup({ jar: meta(list(6)) }, (pkg, v) => v === '1.0.2' ? { status: 404, body: '' } : gives(true))
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    assert.deepEqual(await page.locator('#lifeBody li.none .sr').allTextContents(), ['1.0.2, could not run'])
+    assert.equal(await text(page, '#lifeSay'), 'Healthy in all 5 releases that could run.')
+    await context.close()
+  })
+
+  await check('npm 404 keeps the form and the button works again', async () => {
+    const { context, page } = await setup({ jar: meta(list(3)) }, () => gives(true))
+    await run(page, { pkg: 'nope', code: 'm()' })
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), 'npm does not know “nope”.')
+    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeLine'), await text(page, '#lifeGo')], ['nope', 'm()', 'Run it'])
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), 'Healthy in every 1.x release.')
+    await context.close()
+  })
+
+  await check('an endless loop ends after 2 seconds and the others still run', async () => {
+    const { context, page } = await setup({ jar: meta(list(12)) }, (pkg, v) => n(v) >= 3 ? 'export default () => { while (true) {} }' : gives(true))
+    const started = Date.now()
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    const seconds = (Date.now() - started) / 1000
+    assert.ok(seconds > 2 && seconds < 12, `took ${seconds}`)
+    assert.equal(await page.locator('#lifeBody li.ok').count(), 3)
+    assert.match(await page.locator('#lifeBody details').textContent(), /^9 could not runnot finished in 2 seconds: /)
+    await context.close()
+    return `${seconds.toFixed(1)} s`
+  })
+
+  await check('no frame stays after done, stop, pause or leaving', async () => {
+    let mode = 'ok'
+    const { context, page } = await setup({ jar: meta(list(3)) }, async () => {
+      if (mode === 'slow') await new Promise(done => setTimeout(done, 1500))
+      return mode === 'down' ? { status: 503, body: '' } : gives(true)
+    })
+    const counts = []
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    counts.push(await frames(page))
+    mode = 'slow'
+    await page.click('#lifeGo')
+    await page.waitForTimeout(600)
+    assert.equal(await frames(page), 1)
+    await page.click('#lifeGo')
+    counts.push(await frames(page))
+    mode = 'down'
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    counts.push(await frames(page))
+    mode = 'slow'
+    await run(page, { pkg: 'jar', code: 'm() === true' })
+    await page.waitForTimeout(600)
+    assert.equal(await frames(page), 1)
+    await page.click('nav a[data-see="update"]')
+    counts.push(await frames(page))
+    assert.deepEqual(counts, [0, 0, 0, 0])
+    await context.close()
+  })
+
+  await check('the network ends after 31 of 56 and Run the rest finishes the story', async () => {
+    let left = 31
+    const packages = { jar: meta(list(56)) }
+    const whole = await setup(packages, (pkg, v) => bugged(v))
+    await run(whole.page, { pkg: 'jar', code: 'm()' })
+    await settled(whole.page)
+    const story = async page => [await text(page, '#lifeSay'), (await page.locator('#lifeBody > p').allTextContents()).join(' ').replace(/in [\d.]+ seconds/, 'in N seconds'), await page.locator('#lifeBody li.bug').count()]
+    const full = await story(whole.page)
+    await whole.context.close()
+
+    const { context, page, net } = await setup(packages, (pkg, v) => left-- > 0 ? bugged(v) : null)
+    await run(page, { pkg: 'jar', code: 'm()' })
+    await settled(page)
+    const head = await text(page, '#lifeSay')
+    assert.equal(head, 'The connection stopped after 31 of 56 releases. What you see is only that part.')
+    assert.doesNotMatch(await text(page, '#lifeBody'), /Still alive|Born in|Gone in/)
+    assert.equal(await text(page, '#lifeGo'), 'Run the rest')
+    left = Infinity
+    const before = net.releases().length
+    await page.click('#lifeGo')
+    await settled(page)
+    const again = net.releases().slice(before)
+    assert.equal(new Set(again).size, 25)
+    assert.equal(again.length, 25)
+    assert.deepEqual(await story(page), full)
+    await context.close()
+    return full[0]
+  })
+}

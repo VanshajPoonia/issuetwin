@@ -1,4 +1,6 @@
 // Every sentence that depends on a result.
+import { life } from './story.js'
+
 export const REASON = {
   noBrowser: 'no browser build',
   gone: 'taken off npm',
@@ -10,3 +12,104 @@ export const REASON = {
 }
 export const STOPPED = 'Stopped: '
 export const NOTHING = 'Nothing printed'
+export const RUNNING = 'Opening the jars'
+export const BUTTON = { stop: 'Stop', rest: 'Run the rest' }
+export const ERROR = {
+  unknown: name => `npm does not know “${name}”.`,
+  badName: () => 'That is not a package name. Leave out versions and paths.',
+  busy: () => 'npm asks us to slow down. Try again in a minute.',
+  network: () => "We can't reach npm. Check your connection.",
+  tooBig: () => 'This package is too big for a browser.',
+  noStable: () => 'This package has no finished release yet.'
+}
+
+const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`
+export const progress = (done, total) => `${done} of ${total} releases`
+export const many = total => total > 200 ? `${total} releases. This can take a few minutes.` : ''
+export const couldNot = n => `${n} could not run`
+
+export function partial(end, why, done, total) {
+  if (why === 'noBox') return "This browser can't open the closed box, so nothing was run."
+  if (why === 'busy') return `jsDelivr asks us to slow down. We stopped after ${done} of ${total} releases.`
+  return `${end === 'stopped' ? 'Stopped' : 'The connection stopped'} after ${done} of ${total} releases. What you see is only that part.`
+}
+
+export const typo = msg => `Your code has a typo: ${msg.replace(/^SyntaxError: /, '')}. We can run plain JavaScript only.`
+export const refusal = ({ problem, what }) => problem === 'part'
+  ? `${what} is an extra part of the package. We can only run the package itself.`
+  : `This code also needs ${what}. We can run one package at a time.`
+
+const JAR = { bug: 'the bug is alive', ok: 'healthy', none: 'could not run', wait: 'not run yet' }
+export const jarText = (row, letter) => `${row.v}, ${letter ? `answer ${letter}` : JAR[row.state]}${row.deprecated ? ', deprecated' : ''}`
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const day = date => { const d = new Date(date); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` }
+
+function age(from, to) {
+  const a = new Date(from), b = new Date(to)
+  const months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth() - (b.getUTCDate() < a.getUTCDate() ? 1 : 0)
+  const parts = [[Math.floor(months / 12), 'year'], [months % 12, 'month']].filter(([n]) => n > 0).map(([n, unit]) => plural(n, unit))
+  return parts.join(' and ') || 'less than a month'
+}
+
+const backwards = rows => rows.some((r, i) => i > 0 && r.date && rows[i - 1].date && r.date < rows[i - 1].date)
+
+const event = (e, v) => ({ born: `Born in ${v}.`, first: `First seen in ${v}.`, back: `Back ${e.sure ? 'in' : 'by'} ${v}.`, gone: `Gone ${e.sure ? 'in' : 'by'} ${v}.` })[e.kind]
+const lives = story => story.events.filter(e => e.kind !== 'gone').length
+const CANNOT = "This line could not run in any release. So we don't know."
+
+function sentence({ story, rows, major }, newest) {
+  if (story.end === 'cannot') return CANNOT
+  if (story.end === 'clean') {
+    if (!story.counts.none) return `Healthy in every ${major}.x release.`
+    return story.counts.ok === 1 ? 'Healthy in the 1 release that could run.' : `Healthy in all ${story.counts.ok} releases that could run.`
+  }
+  if (story.events.length > 5) return `It comes and goes. ${lives(story)} times in ${rows.length} releases.`
+  const said = story.events.map(e => event(e, rows[e.i].v))
+  if (story.end === 'alive') said.push(major < newest ? `Still alive in the newest ${major}.x.` : 'Still alive.')
+  if (story.end === 'lastSeen') said.push(`Last seen in ${rows[story.last].v}. Newer releases could not run.`)
+  return said.join(' ')
+}
+
+// The dates of the newest life. A length is only said when its start and end can be trusted.
+function lived({ story, rows }) {
+  let start = null, end = null
+  for (const e of story.events) if (e.kind === 'gone') end = e; else { start = e; end = null }
+  if (!start || story.end === 'lastSeen' || !rows[start.i].date) return null
+  const from = rows[start.i].date
+  if (!end) return `Since ${day(from)}.`
+  const to = rows[end.i].date, range = `${day(from)} to ${day(to)}.`
+  const trusted = (start.sure && end.sure) || start === story.events[0]
+  return trusted && !backwards(rows) ? `${range} It lived for ${age(from, to)}.` : range
+}
+
+export const NOTE = {
+  by: 'The release before it could not run, so the exact one is not known.',
+  again: 'The line failed more than once. The cause can be a different one each time. “Show me where it changed” tells you more.',
+  order: 'Some releases came out in another order than their numbers.',
+  left: n => n === 1 ? '1 test release was left out.' : `${n} test releases were left out.`,
+  random: 'This code gives a different answer each time. Take out the current date or the random part and run it again.',
+  threw: 'Some releases threw an error. If the error is the bug pick “It runs without an error”.'
+}
+
+export const checked = (total, major, seconds) => `${plural(total, 'release')}${major === null ? '' : ` of ${major}.x`} checked in ${seconds} seconds.`
+
+// groups: [{ major, rows }] with rows oldest first. left counts the test releases of those majors.
+export function lifeWords({ groups, newest, left, want, seconds }) {
+  const stories = groups.map(g => ({ ...g, story: life(g.rows) }))
+  const rows = groups.flatMap(g => g.rows), one = stories.length === 1
+  const count = state => rows.filter(r => r.state === state).length
+  const headline = one ? sentence(stories[0], newest) : `Alive in ${stories.filter(g => g.story.end === 'alive').length} of ${stories.length} major versions.`
+  const facts = [
+    one ? lived(stories[0]) : null,
+    `${checked(rows.length, one ? stories[0].major : null, seconds)} ${count('bug')} with the bug, ${count('ok')} healthy, ${count('none')} could not run.`
+  ].filter(Boolean)
+  const notes = [
+    stories.some(g => g.story.events.some(e => (e.kind === 'gone' || e.kind === 'back') && !e.sure)) && NOTE.by,
+    stories.some(g => lives(g.story) > 1) && NOTE.again,
+    stories.some(g => backwards(g.rows)) && NOTE.order,
+    left > 0 && NOTE.left(left),
+    want === 'true' && rows.some(r => r.threw === 'package') && NOTE.threw
+  ].filter(Boolean)
+  return { headline, lines: one ? [] : stories.map(g => `${g.major}.x: ${sentence(g, newest)}`), facts, notes }
+}

@@ -24,7 +24,7 @@ form, .fields { display: flex; flex-direction: column; gap: 16px; max-width: 760
 .pair { display: flex; flex-wrap: wrap; gap: 12px }
 .pair > label { flex: 1 1 200px }
 label, legend { font-weight: 600; font-size: 15px }
-label.field { display: flex; flex-direction: column; gap: 6px }
+.field { display: flex; flex-direction: column; gap: 6px }
 input[type="text"], select, textarea { font: 16px var(--mono); background: var(--paper); color: var(--ground); border: 0; border-radius: 10px; padding: 12px 14px; min-height: 48px; width: 100% }
 select { font-family: Onest, system-ui, sans-serif }
 textarea { line-height: 1.5; field-sizing: content; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere }
@@ -43,6 +43,8 @@ button.main { background: var(--bug); color: var(--ground); min-height: 48px; pa
 
 .results { margin-top: 36px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start }
 .results > * { max-width: 100% }
+.results .results { margin-top: 0; align-self: stretch }
+.results .results:empty { display: none }
 .say { font-size: clamp(24px, 3.4vw, 38px); line-height: 1.15; letter-spacing: -.02em; text-wrap: balance }
 .say:empty { display: none }
 progress { width: 100%; max-width: 760px; height: 10px; accent-color: var(--glass) }

@@ -23,6 +23,33 @@
   <section id="life">
     <h1 tabindex="-1">When was this bug born?</h1>
     <p class="lead">Run your code on every release of a package, right here in your browser.</p>
+    <form id="lifeForm" novalidate>
+      <div class="examples" role="group" aria-label="Examples">
+        <button type="button" class="quiet" data-example="key">The lodash key</button>
+        <button type="button" class="quiet" data-example="flag">The minimist flag</button>
+        <button type="button" class="quiet" data-example="month">The dayjs month</button>
+      </div>
+      <div class="pair">
+        <label class="field">Package<input id="lifePkg" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label class="field">Releases<select id="lifeReleases"><option value="newest">Newest major version</option><option value="all">All releases</option></select></label>
+      </div>
+      <div class="field" id="lifeLineField">
+        <label for="lifeLine">This should be true</label>
+        <textarea id="lifeLine" rows="1" autocapitalize="off" spellcheck="false" aria-describedby="lifeLineHelp"></textarea>
+        <span class="help" id="lifeLineHelp">Call the package m. For example m('1h') === 3600000</span>
+      </div>
+      <label class="field" id="lifeWantField">What should happen?<select id="lifeWant">
+        <option value="true">It gives true</option>
+        <option value="throws">It throws an error</option>
+        <option value="runs">It runs without an error</option>
+      </select></label>
+    </form>
+    <div class="bar"><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it</button></div>
+    <div class="results">
+      <p class="say" role="status" id="lifeSay"></p>
+      <div class="results" id="lifeBody"></div>
+    </div>
+    <p class="key" id="lifeKey" hidden>A beetle means the line failed. An empty jar is healthy. A dashed jar could not run, so we don't know.</p>
   </section>
 
   <section id="update" hidden>
