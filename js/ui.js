@@ -1,6 +1,7 @@
 // Small page pieces the three sections share. Text only ever goes in as text.
 import { startRun } from './engine.js'
 import { write } from './link.js'
+import { answer } from './story.js'
 import { draw } from './picture.js'
 import { AFTER, BUTTON, jarText, couldNot, issueText, runOn } from './words.js'
 
@@ -55,6 +56,13 @@ export function inBox(job, signal) {
   signal.addEventListener('abort', run.stop)
   if (signal.aborted) run.stop()
   return run.finished
+}
+
+// Releases once more, to find answers that change by themselves. differs counts only when that run ended done.
+export async function recheck(job, before, signal) {
+  const rows = before.map(r => ({ v: r.v, state: 'wait' }))
+  const end = await inBox({ ...job, rows, onRow: (i, result) => Object.assign(rows[i], result), onCount: () => {} }, signal)
+  return { ...end, differs: end.end === 'done' && rows.some((r, i) => answer(r) !== answer(before[i])) }
 }
 
 // One button starts and stops. It never turns off, so focus stays on it.

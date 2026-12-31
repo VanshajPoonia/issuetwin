@@ -1,0 +1,108 @@
+// No claim is made before the answers that matter came out the same twice.
+import assert from 'node:assert/strict'
+import { fake, meta, open, run, settled, text } from './fake.mjs'
+
+const RANDOM = 'This code gives a different answer each time.'
+const list = n => Array.from({ length: n }, (_, i) => `1.0.${i}`)
+const gives = v => `export default Object.assign(() => 1, { v: ${v} })`
+
+export default async function ({ browser, check }) {
+  // answer(patch, time) is what a release holds the time it is asked for.
+  async function setup(answer, count = 5) {
+    const context = await browser.newContext(), times = {}
+    await fake(context, {
+      packages: { jar: meta(list(count)) },
+      release: async (pkg, v) => {
+        times[v] = (times[v] ?? 0) + 1
+        const got = await answer(Number(v.split('.')[2]), times[v])
+        return got === 'hang' ? new Promise(() => {}) : gives(got)
+      }
+    })
+    const { page } = await open(context)
+    return { context, page, times, asked: () => Object.entries(times).filter(([, n]) => n > 1).map(([v]) => v).sort() }
+  }
+  const press = async (page, code) => { await run(page, { pkg: 'jar', code }); await settled(page) }
+  const noCopy = async (page, at) => assert.equal(await page.locator(`${at} .after button`).count(), 0, 'no copy and no picture')
+
+  await check('one line: the newest and both sides of each change run again', async () => {
+    const same = await setup(n => n >= 2)
+    await press(same.page, 'm.v')
+    assert.equal(await text(same.page, '#lifeSay'), 'First seen in 1.0.0. Gone in 1.0.2.')
+    assert.deepEqual(same.asked(), ['1.0.0', '1.0.1', '1.0.2', '1.0.4'])
+    assert.equal(await same.page.locator('#lifeBody .after button').count(), 3)
+    await same.context.close()
+
+    const other = await setup((n, time) => time > 1 && n === 1 ? true : n >= 2)
+    await press(other.page, 'm.v')
+    assert.equal(await text(other.page, '#lifeSay'), RANDOM)
+    assert.match(await text(other.page, '#lifeBody .notes'), /Take out the current date or the random part/)
+    assert.doesNotMatch(await text(other.page, '#lifeBody'), /checked in|lived/)
+    await noCopy(other.page, '#lifeBody')
+    await other.context.close()
+  })
+
+  await check('stopped while running again: no claim, then Run the rest finishes', async () => {
+    const { context, page, times } = await setup((n, time) => time === 2 && n === 4 ? 'hang' : n >= 2)
+    await run(page, { pkg: 'jar', code: 'm.v' })
+    for (let i = 0; i < 100 && times['1.0.4'] !== 2; i++) await page.waitForTimeout(100)
+    await page.waitForTimeout(500)
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), 'Stopped after 5 of 5 releases. What you see is only that part.')
+    assert.equal(await text(page, '#lifeGo'), 'Run the rest')
+    await noCopy(page, '#lifeBody')
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), 'First seen in 1.0.0. Gone in 1.0.2.')
+    await context.close()
+  })
+
+  await check('where it changed: an answer that differs the second time', async () => {
+    const { context, page, asked } = await setup((n, time) => n === 1 && time > 1 ? 9 : n < 2 ? 1 : 2)
+    await page.check('input[value="changes"]')
+    await page.fill('#lifePkg', 'jar')
+    await page.fill('#lifeCode', 'm.v')
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), RANDOM)
+    assert.deepEqual(asked(), ['1.0.1', '1.0.2', '1.0.4'])
+    await noCopy(page, '#lifeBody')
+    assert.equal(await page.locator('#lifeBody pre').count(), 0)
+    await context.close()
+  })
+
+  await check('long outputs that differ get two letters and say they are longer', async () => {
+    const { context, page } = await setup(n => n)
+    await page.check('input[value="changes"]')
+    await page.fill('#lifePkg', 'jar')
+    await page.fill('#lifeCode', "'x'.repeat(5000) + (m.v > 2)")
+    await page.click('#lifeGo')
+    await settled(page)
+    assert.equal(await text(page, '#lifeSay'), 'The answer changed once.')
+    assert.equal(await page.locator('#lifeBody .answers li', { hasText: 'The output is longer than we show.' }).count(), 2)
+    await context.close()
+  })
+
+  await check('update: the ends and the breaking release run again', async () => {
+    const press = async page => {
+      await page.click('nav a[data-see="update"]')
+      await page.fill('#updatePkg', 'jar')
+      await page.fill('#updateFrom', '1.0.0')
+      await page.fill('#updateLines textarea', 'm.v')
+      await page.click('#updateGo')
+      await settled(page, '#updateGo')
+    }
+    const same = await setup(n => n < 2, 8)
+    await press(same.page)
+    assert.equal(await text(same.page, '#updateBody strong'), 'Breaks in 1.0.2.')
+    assert.deepEqual(same.asked(), ['1.0.0', '1.0.2', '1.0.7'])
+    await same.context.close()
+
+    const other = await setup((n, time) => n === 2 && time > 1 ? true : n < 2, 8)
+    await press(other.page)
+    assert.equal(await text(other.page, '#updateSay'), RANDOM)
+    assert.equal(await other.page.locator('#updateBody strong').count(), 0)
+    await noCopy(other.page, '#updateBody')
+    await other.context.close()
+  })
+}

@@ -50,7 +50,8 @@ test('headlines', () => {
 test('facts', () => {
   assert.deepEqual(say('obbo').facts, ['15 February 2016 to 15 April 2016. It lived for 2 months.', '4 releases of 4.x checked in 2.1 seconds. 2 with the bug, 2 healthy, 0 could not run.'])
   assert.equal(say('ob').facts[0], 'Since 15 February 2016.')
-  assert.equal(say('bno').facts[0], '15 January 2016 to 15 March 2016. It lived for 2 months.')
+  assert.equal(say('bbo').facts[0], '15 January 2016 to 15 March 2016. It lived for 2 months.')
+  assert.equal(say('bno').facts[0], '15 January 2016 to 15 March 2016.', 'gone by: no length')
   assert.equal(say('obn').facts.length, 1)
   assert.equal(say('obno').facts[0], '15 February 2016 to 15 April 2016.', 'born and gone by: no length')
   assert.equal(say('obonbo').facts.length, 1, 'two lives that are over get no dates')
@@ -177,7 +178,7 @@ test('the project sentences', () => {
   assert.equal(project([hit('healthy')]).headline, 'None of our 3 bugs was found. That does not mean your project is safe.')
   const found = Array.from({ length: 812 }, (_, i) => ({ name: `p${i}` }))
   assert.deepEqual(project([hit('lives', 'a', 'p1'), hit('lives', 'b', 'p2'), hit('lives', 'c', 'p3')], { found }).facts, ['We read 812 packages. We have bugs for 3 of them and know nothing about the rest.'])
-  assert.equal(project([], { skipped: 2 }).facts[1], 'We could not read 2 entries.')
+  assert.equal(project([hit('lives')], { skipped: 2 }).facts[1], 'We could not read 2 entries.')
   for (const text of [...Object.values(words.PROJECT.states), words.PROJECT.noList, words.PROJECT.checkedOn('2026-12-31')]) plain(text, 'project')
   assert.equal(words.PROJECT.checkedOn('2026-12-31'), 'Checked on 31 December 2026')
 })
@@ -194,4 +195,43 @@ test('a release still waiting allows no claim about every release', () => {
 test('a typo with no message does not crash', () => {
   assert.equal(words.typo(undefined), 'Your code has a typo. We can run plain JavaScript only.')
   assert.equal(words.typo(''), 'Your code has a typo. We can run plain JavaScript only.')
+})
+
+test('a missing date gives no date line', () => {
+  for (const at of [1, 3]) {
+    const found = rows('obbo')
+    found[at].date = null
+    assert.equal(say('', { groups: [{ major: 4, rows: found }] }).facts.length, 1, `no date at ${at}`)
+  }
+})
+
+const majors = (...list) => words.lifeWords({ groups: list.map((s, major) => ({ major, rows: rows(s) })), newest: list.length - 1, left: 0, want: 'true', seconds: '1' }).headline
+
+test('several majors count only the ones with a known end', () => {
+  assert.equal(majors('bbo', 'ob'), 'Alive in 1 of 2 major versions.')
+  assert.equal(majors('nn', 'nnn'), "We can't say for 2 of 2 major versions.")
+  assert.equal(majors('obn', 'bbn'), "We can't say for 2 of 2 major versions.")
+  assert.equal(majors('bo', 'nn'), "We can't say for 1 of 2 major versions.")
+  assert.equal(majors('ob', 'nn'), "Alive in 1 of 1 major version. We can't say for 1 more.")
+  assert.equal(majors('ob', 'oo', 'obn'), "Alive in 1 of 2 major versions. We can't say for 1 more.")
+})
+
+test('none of our bugs is said only when the whole file was read', () => {
+  const none = 'None of our 3 bugs was found. That does not mean your project is safe.'
+  assert.equal(project([hit('healthy')]).headline, none)
+  assert.equal(project([], { found: [{ name: 'x' }] }).headline, none)
+  assert.equal(project([], { found: [{ name: 'x' }], skipped: 2 }).headline, "We can't say. We could not read 2 entries.")
+  assert.deepEqual(project([hit('healthy')], { skipped: 1 }), { headline: "We can't say. We could not read 1 entry.", facts: ['We read 1 package. We have bugs for 1 of them and know nothing about the rest.'] })
+  assert.deepEqual(project([], { skipped: 2 }), { headline: "We can't say. We could not read 2 entries.", facts: [] })
+  assert.deepEqual(project([]), { headline: 'We found no packages in this file.', facts: [] })
+})
+
+test('a long output says so in the copy text too', () => {
+  const two = outs(['a', 'a'])
+  two.rows[1] = { ...two.rows[1], cut: true, hash: '2' }
+  const found = words.changeWords({ groups: [two], left: 0, seconds: '1' })
+  assert.deepEqual(found.letters, ['A', 'B'])
+  assert.deepEqual(found.parts[0].map(p => p.cut), [false, true])
+  const text = words.issueText({ headline: 'H.', parts: found.parts[0], facts: [], notes: [], code: 'm()', run: 'R.', link: null })
+  assert.equal(text.split(words.CUT).length, 2)
 })

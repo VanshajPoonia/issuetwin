@@ -2,8 +2,9 @@
 import { load } from './registry.js'
 import { prepare } from './imports.js'
 import { compare, parse } from './versions.js'
+import { answer, update } from './story.js'
 import * as words from './words.js'
-import { el, grow, jar, jarList, notes, reasons, inBox, mainButton, after } from './ui.js'
+import { el, grow, jar, jarList, notes, reasons, inBox, recheck, mainButton, after } from './ui.js'
 
 const MOST = 5
 const $ = id => document.getElementById(id)
@@ -102,13 +103,24 @@ function plan(lines) {
   return { ends, changed }
 }
 
+// Both ends of a line and the release where it changes, each asked once more.
+const again = ({ rows }) => [...new Set([rows[0], rows.at(-1), rows[update(rows).at]])].filter(r => r && answer(r) !== null)
+
+const card = (line, ...said) => el('li', {}, el('pre', {}, line.source), ...said,
+  jarList(line.rows.filter(r => r.state !== 'wait').map(jar)), reasons(line.rows))
+
+// The code changes by itself, so there is no verdict and nothing to copy.
+function showRandom(job) {
+  say.textContent = words.RANDOM
+  key.hidden = false
+  body.replaceChildren(notes([words.NOTE.random]), el('ol', { className: 'cards' }, ...job.lines.map(line => card(line))), key)
+}
+
 function show(job) {
   const ran = job.lines.flatMap(l => l.rows.filter(known).map(r => r.v))
   const found = words.updateWords({ lines: job.lines, ran: new Set(ran).size, left: job.left, seconds: (job.ms / 1000).toFixed(1) })
   say.textContent = found.headline
-  const cards = job.lines.map((line, i) => el('li', {},
-    el('pre', {}, line.source), el('p', {}, el('strong', {}, found.lines[i])),
-    jarList(line.rows.filter(r => r.state !== 'wait').map(jar)), reasons(line.rows)))
+  const cards = job.lines.map((line, i) => card(line, el('p', {}, el('strong', {}, found.lines[i]))))
   key.hidden = false
   // The first line that breaks leads the picture.
   const lead = job.lines[Math.max(found.lines.findIndex(s => s.startsWith('Breaks')), 0)]
@@ -148,10 +160,16 @@ async function run(signal) {
     }
     if (end.end !== 'done') break
   }
+  let differs = false
+  for (const line of job.lines) {
+    if (end.end !== 'done') break
+    end = await recheck({ pkg: job.pkg, kind: 'line', code: line.code, want: 'true' }, again(line), signal)
+    differs ||= end.differs
+  }
   job.ms += performance.now() - started
   if (signal.reason === 'replaced') return
 
-  if (end.end === 'done') return show(job)
+  if (end.end === 'done') return differs ? showRandom(job) : show(job)
   body.replaceChildren()
   if (end.end === 'typo') { say.textContent = words.typo(end.msg); return }
   say.textContent = words.partial(end.end, end.why, done(), planned.size)

@@ -117,7 +117,8 @@ export default async function ({ browser, check }) {
     await page.fill('#lifeCode', 'Math.random()')
     await page.click('#lifeGo')
     await settled(page)
-    assert.deepEqual(await page.locator('#lifeBody .after button').allTextContents(), ['Copy the link'])
+    assert.equal(await text(page, '#lifeSay'), 'This code gives a different answer each time.')
+    assert.deepEqual(await page.locator('#lifeBody .after button').allTextContents(), [])
     await context.close()
   })
 

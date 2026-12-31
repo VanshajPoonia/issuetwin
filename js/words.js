@@ -1,5 +1,5 @@
 // Every sentence that depends on a result.
-import { life, changes, update } from './story.js'
+import { life, changes, update, answer } from './story.js'
 
 export const REASON = {
   noBrowser: 'no browser build',
@@ -8,9 +8,12 @@ export const REASON = {
   slowLoad: 'not loaded in 20 seconds',
   missing: 'jsDelivr does not have it',
   notBoolean: got => `gave ${got} and not true or false`,
-  threw: msg => `threw an error: ${msg}`
+  threw: msg => `threw an error: ${msg}`,
+  flood: 'printed too much'
 }
 export const STOPPED = 'Stopped: '
+export const CUT = 'The output is longer than we show.'
+export const RANDOM = 'This code gives a different answer each time.'
 export const NOTHING = 'Nothing printed'
 export const RUNNING = 'Opening the jars'
 export const BUTTON = { stop: 'Stop', rest: 'Run the rest' }
@@ -78,11 +81,11 @@ function sentence({ story, rows, major }, newest) {
 function lived({ story, rows }) {
   let start = null, end = null
   for (const e of story.events) if (e.kind === 'gone') end = e; else { start = e; end = null }
-  if (!start || story.end === 'lastSeen' || (end && lives(story) > 1) || !rows[start.i].date) return null
+  if (!start || story.end === 'lastSeen' || (end && lives(story) > 1) || !rows[start.i].date || (end && !rows[end.i].date)) return null
   const from = rows[start.i].date
   if (!end) return `Since ${day(from)}.`
   const to = rows[end.i].date, range = `${day(from)} to ${day(to)}.`
-  const trusted = (start.sure && end.sure) || start.kind === 'first'
+  const trusted = end.sure && (start.sure || start.kind === 'first')
   return trusted && !backwards(rows) ? `${range} It lived for ${age(from, to)}.` : range
 }
 
@@ -91,11 +94,19 @@ export const NOTE = {
   again: 'The line failed more than once. The cause can be a different one each time. “Show me where it changed” tells you more.',
   order: 'Some releases came out in another order than their numbers.',
   left: n => n === 1 ? '1 test release was left out.' : `${n} test releases were left out.`,
-  random: 'This code gives a different answer each time. Take out the current date or the random part and run it again.',
+  random: `${RANDOM} Take out the current date or the random part and run it again.`,
   threw: 'Some releases threw an error. If the error is the bug pick “It runs without an error”.'
 }
 
 export const checked = (total, major, seconds) => `${plural(total, 'release')}${major === null ? '' : ` of ${major}.x`} checked in ${seconds} seconds.`
+
+// Only a major whose end we know is counted.
+function majorsSaid(stories) {
+  const sure = stories.filter(g => g.story.end !== 'cannot' && g.story.end !== 'lastSeen'), unknown = stories.length - sure.length
+  const alive = sure.filter(g => g.story.end === 'alive').length
+  if (unknown && !alive) return `We can't say for ${unknown} of ${plural(stories.length, 'major version')}.`
+  return `Alive in ${alive} of ${plural(sure.length, 'major version')}.${unknown ? ` We can't say for ${unknown} more.` : ''}`
+}
 
 // No claim about the releases is made while one still waits.
 function unfinished(rows) {
@@ -110,7 +121,7 @@ export function lifeWords({ groups, newest, left, want, seconds }) {
   const stories = groups.map(g => ({ ...g, story: life(g.rows) }))
   const rows = groups.flatMap(g => g.rows), one = stories.length === 1
   const count = state => rows.filter(r => r.state === state).length
-  const headline = one ? sentence(stories[0], newest) : `Alive in ${stories.filter(g => g.story.end === 'alive').length} of ${stories.length} major versions.`
+  const headline = one ? sentence(stories[0], newest) : majorsSaid(stories)
   const facts = [
     one ? lived(stories[0]) : null,
     `${checked(rows.length, one ? stories[0].major : null, seconds)} ${count('bug')} with the bug, ${count('ok')} healthy, ${count('none')} could not run.`
@@ -137,15 +148,15 @@ export function changeWords({ groups, left, seconds }) {
   const early = unfinished(rows)
   if (early) return { headline: early, lines: [], parts: groups.map(() => []), letters: rows.map(() => ''), facts: [], notes: [] }
   const every = changes(rows)
-  const names = new Map(every.groups.map(g => [g.out, letter(g.letter)]))
+  const names = new Map(every.groups.map(g => [g.key, letter(g.letter)]))
   const stories = groups.map(g => ({
     ...g,
     parts: changes(g.rows).groups.map((part, i, all) => {
       const from = g.rows[part.from].v, to = g.rows[part.to].v
       return {
         ...part,
-        name: names.get(part.out),
-        title: `${names.get(part.out)}. ${from === to ? from : `${from} to ${to}`}, ${plural(part.count, 'release')}`,
+        name: names.get(part.key),
+        title: `${names.get(part.key)}. ${from === to ? from : `${from} to ${to}`}, ${plural(part.count, 'release')}`,
         between: i > 0 && !part.sure ? `Changed somewhere between ${g.rows[all[i - 1].to].v} and ${from}.` : ''
       }
     })
@@ -157,7 +168,7 @@ export function changeWords({ groups, left, seconds }) {
     headline,
     lines: one ? [] : stories.map(g => `${g.major}.x: ${answered(g.parts)}`),
     parts: stories.map(g => g.parts),
-    letters: rows.map(r => r.out == null ? '' : names.get(r.out)),
+    letters: rows.map(r => r.out == null ? '' : names.get(answer(r))),
     facts: [`${checked(rows.length, one ? groups[0].major : null, seconds)}${none ? ` ${couldNot(none)}.` : ''}`],
     notes: [groups.some(g => backwards(g.rows)) && NOTE.order, left > 0 && NOTE.left(left)].filter(Boolean)
   }
@@ -222,7 +233,7 @@ export function issueText({ headline, lines = [], parts = [], facts, notes, code
   return [
     `**${headline}**`,
     ...lines,
-    ...parts.flatMap(p => [p.title, p.between, fence(p.out)]),
+    ...parts.flatMap(p => [p.title, p.between, fence(p.out), p.cut ? CUT : '']),
     ...facts,
     ...notes,
     fence(code, 'js'),
@@ -248,18 +259,20 @@ export const PROJECT = {
   checkedOn: date => `Checked on ${day(date)}`
 }
 
-// The headline never says none was found while a package we list could not be judged.
+// None found is said only when the file was read whole and no package we list is open.
 export function projectWords({ found, hits, bugs, skipped }) {
   const of = (...states) => new Set(hits.filter(h => states.includes(h.state)).map(h => h.entry.id)).size
   const lives = of('lives'), may = of('mayLive'), open = of('listed', 'unknown', 'notChecked')
-  const headline = lives ? `${plural(lives, 'known bug')} ${lives === 1 ? 'lives' : 'live'} in your project.`
+  const read = new Set(found.map(f => f.name)).size, listed = new Set(hits.map(h => h.name)).size
+  const unread = `We could not read ${skipped} ${skipped === 1 ? 'entry' : 'entries'}.`
+  const hit = lives ? `${plural(lives, 'known bug')} ${lives === 1 ? 'lives' : 'live'} in your project.`
     : may ? `${plural(may, 'known bug')} may live in your project.`
-      : open ? `We can't say for ${plural(open, 'known bug')}. Read what we found.`
-        : `None of our ${bugs} bugs was found. That does not mean your project is safe.`
-  const listed = new Set(hits.map(h => h.name)).size
+      : open ? `We can't say for ${plural(open, 'known bug')}. Read what we found.` : ''
+  const headline = hit || (skipped ? `We can't say. ${unread}`
+    : read ? `None of our ${bugs} bugs was found. That does not mean your project is safe.` : 'We found no packages in this file.')
   const facts = [
-    `We read ${plural(new Set(found.map(f => f.name)).size, 'package')}. We have bugs for ${listed} of them and know nothing about the rest.`,
-    skipped > 0 && `We could not read ${skipped} ${skipped === 1 ? 'entry' : 'entries'}.`
+    read > 0 && `We read ${plural(read, 'package')}. We have bugs for ${listed} of them and know nothing about the rest.`,
+    hit && skipped > 0 && unread
   ].filter(Boolean)
   return { headline, facts }
 }

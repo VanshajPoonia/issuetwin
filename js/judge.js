@@ -22,6 +22,7 @@ export function judge(reply, want) {
   }
   if (phase === 'slow') return none(REASON.slow)
   if (phase === 'slowLoad') return none(REASON.slowLoad)
+  if (phase === 'flood') return none(REASON.flood)
   return none(REASON.noBrowser)
 }
 

@@ -12,9 +12,9 @@ function exact(v, entry) {
 function ranged(range, entry) {
   const fits = Object.keys(entry.releases).filter(v => inRange(v, range) === true).sort(compare)
   if (!fits.length) return 'notChecked'
-  const bugs = fits.filter(v => entry.releases[v] === 'bug').length
-  if (bugs === fits.length) return 'lives'
-  return bugs ? 'mayLive' : exact(fits.at(-1), entry)
+  const states = fits.map(v => exact(v, entry)), bugs = states.filter(s => s === 'lives').length
+  if (bugs) return bugs === fits.length ? 'lives' : 'mayLive'
+  return ['listed', 'unknown'].find(s => states.includes(s)) ?? 'healthy'
 }
 
 export function check(found, entries) {

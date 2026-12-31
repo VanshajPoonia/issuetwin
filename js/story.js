@@ -1,5 +1,20 @@
 // Turns results in version order into claims. An unknown release never supports a claim.
 const known = s => s === 'ok' || s === 'bug'
+// What a release answered, or null when we do not know. The hash tells apart long outputs.
+export const answer = r => known(r.state) ? r.state : r.out == null ? null : r.out + (r.hash ?? '')
+
+// The releases to run once more: the newest known one and both sides of each change, newest first, 12 at most.
+export function doubtful(groups) {
+  const answered = groups.map(rows => rows.filter(r => answer(r) !== null))
+  const picked = new Set(answered.flat().slice(-1))
+  for (const rows of answered.toReversed()) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (i ? answer(rows[i]) === answer(rows[i - 1]) : rows[i].state !== 'bug') continue
+      for (const r of [rows[i], rows[i - 1]]) if (r && picked.size < 12) picked.add(r)
+    }
+  }
+  return [...picked]
+}
 
 // rows: [{ state: 'ok' | 'bug' | 'none' | 'wait' }] of one major version, oldest first
 export function life(rows) {
@@ -16,15 +31,16 @@ export function life(rows) {
   return { events, end, last, counts: rows.reduce((n, r) => ({ ...n, [r.state]: (n[r.state] ?? 0) + 1 }), {}) }
 }
 
-// rows: [{ out: string | null }] where null means unknown. The same output gets the same letter again.
+// rows: [{ out: string | null, hash, cut }] where null means unknown. The same output gets the same letter again.
 export function changes(rows) {
   const letters = new Map(), groups = []
   let last = -1
-  rows.forEach(({ out }, i) => {
-    if (out == null) return
-    if (!letters.has(out)) letters.set(out, letters.size)
+  rows.forEach((row, i) => {
+    if (row.out == null) return
+    const key = answer(row)
+    if (!letters.has(key)) letters.set(key, letters.size)
     const g = groups.at(-1)
-    if (g?.out === out) { g.to = i; g.count++ } else groups.push({ out, letter: letters.get(out), from: i, to: i, count: 1, sure: last >= 0 && last === i - 1 })
+    if (g?.key === key) { g.to = i; g.count++ } else groups.push({ key, out: row.out, cut: row.cut === true, letter: letters.get(key), from: i, to: i, count: 1, sure: last >= 0 && last === i - 1 })
     last = i
   })
   return { groups, kinds: letters.size }

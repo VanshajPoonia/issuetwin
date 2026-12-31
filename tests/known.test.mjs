@@ -30,3 +30,11 @@ test('other packages are left out and odd names change nothing', () => {
   assert.equal(state({ version: '__proto__' }), 'notChecked')
   assert.equal({}.name, undefined)
 })
+
+test('a range is healthy only when every release in it is', () => {
+  const found = list => check([{ name: 'p', range: '^1' }], [{ id: 'p', pkg: 'p', reportFixed: { 1: '1.0.2' }, releases: list }])[0].state
+  assert.equal(found({ '1.0.1': 'ok', '1.0.3': 'ok' }), 'listed')
+  assert.equal(found({ '1.0.2': 'none', '1.0.3': 'ok' }), 'unknown')
+  assert.equal(found({ '1.0.1': 'ok', '1.0.2': 'none', '1.0.3': 'ok' }), 'listed')
+  assert.equal(found({ '1.0.2': 'ok', '1.0.3': 'ok' }), 'healthy')
+})

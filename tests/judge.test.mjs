@@ -44,3 +44,8 @@ test('what a release printed', () => {
   assert.equal(output(threw('line', 'Error: no')), 'Stopped: Error: no')
   for (const phase of ['load', 'slow', 'slowLoad']) assert.equal(output({ phase }), null)
 })
+
+test('printing too much is could not run', () => {
+  for (const want of ['true', 'throws', 'runs']) assert.deepEqual(judge({ phase: 'flood' }, want), { state: 'none', why: 'printed too much' })
+  assert.equal(output({ phase: 'flood' }), null)
+})

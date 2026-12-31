@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { life, changes, update } from '../js/story.js'
+import { life, changes, update, doubtful } from '../js/story.js'
 
 // o healthy, b bug, n could not run, w not run yet
 const rows = s => [...s].map(c => ({ state: { o: 'ok', b: 'bug', n: 'none', w: 'wait' }[c] }))
@@ -43,4 +43,23 @@ test('the same output gets the same letter again', () => {
   const got = changes(['x', 'x', null, 'y', 'x'].map(out => ({ out })))
   assert.equal(got.kinds, 2)
   assert.deepEqual(got.groups.map(g => [g.letter, g.from, g.to, g.count, g.sure]), [[0, 0, 1, 2, false], [1, 3, 3, 1, false], [0, 4, 4, 1, true]])
+})
+
+const versions = s => rows(s).map((r, i) => ({ ...r, v: i }))
+const picked = (...groups) => doubtful(groups.map(versions)).map(r => r.v)
+
+test('the releases that run again: the newest known and both sides of each change', () => {
+  assert.deepEqual(picked('oooo'), [3])
+  assert.deepEqual(picked('obbon'), [3, 2, 1, 0])
+  assert.deepEqual(picked('bbnoo'), [4, 3, 1, 0])
+  assert.deepEqual(picked('nnn'), [])
+  assert.equal(picked('obobobobobobobobobobobob').length, 12)
+  assert.deepEqual(picked('obobobobobobobobobobobob').slice(0, 3), [23, 22, 21])
+  assert.deepEqual(doubtful([[{ state: 'ran', out: 'a', v: 0 }, { state: 'ran', out: 'a', hash: '1', v: 1 }]]).map(r => r.v), [1, 0])
+})
+
+test('the same text with another hash is another answer', () => {
+  const found = changes([{ out: 'a', hash: '1' }, { out: 'a', hash: '2' }])
+  assert.equal(found.kinds, 2)
+  assert.deepEqual(found.groups.map(g => g.out), ['a', 'a'])
 })

@@ -2,8 +2,9 @@
 import { load, majors } from './registry.js'
 import { prepare } from './imports.js'
 import { parse } from './versions.js'
+import { doubtful } from './story.js'
 import * as words from './words.js'
-import { el, grow, jar, paint, jarList, arrange, notes, reasons, inBox, mainButton, after } from './ui.js'
+import { el, grow, jar, paint, jarList, arrange, notes, reasons, inBox, recheck, mainButton, after } from './ui.js'
 
 const EXAMPLES = {
   key: { pkg: 'lodash', major: '4', code: "(m.zipObjectDeep(['__proto__.jar'],[1]), ({}).jar) === undefined" },
@@ -110,33 +111,23 @@ async function ready(signal) {
   return { way: how, pkg: name, code: made.code, source, want: want.value, all: wanted === 'all', newest, groups, rows, left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0 }
 }
 
-// The newest release once more. Another answer means the code changes by itself.
-async function changesByItself(job, signal) {
-  const newest = job.rows.findLast(r => r.out != null)
-  if (!newest) return false
-  let again = newest.out
-  await inBox({ pkg: job.pkg, rows: [{ v: newest.v, state: 'wait' }], kind: 'code', code: job.code, onRow: (i, r) => { again = r.out }, onCount: () => {} }, signal)
-  return again !== newest.out
-}
-
 // The link names the major that was run, so it says the same thing next year.
 const share = job => ({ see: 'life', way: job.way, pkg: job.pkg, major: job.all ? 'all' : String(job.groups[0].major), want: job.want, codes: [job.source] })
-const afterResult = (job, found, extra, copy) => after({
-  share: share(job), copy,
+const afterResult = (job, found, extra) => after({
+  share: share(job),
   report: { headline: found.headline, lines: found.lines, facts: found.facts, code: job.source, ...extra },
   picture: { headline: found.headline, pkg: job.pkg, code: job.source, jars: job.rows.map((r, i) => ({ state: r.state, letter: found.letters?.[i] })) }
 })
 
-function showChanges(job, lists, jars, random) {
+function showChanges(job, lists, jars) {
   const found = words.changeWords({ groups: job.groups, left: job.left, seconds: (job.ms / 1000).toFixed(1) })
   say.textContent = found.headline
   job.rows.forEach((r, i) => paint(jars.get(r), r, found.letters[i]))
   const answers = list => el('ol', { className: 'answers' }, ...list.map(part => el('li', {},
-    el('strong', {}, part.title), part.between ? el('p', {}, part.between) : null, el('pre', {}, part.out))))
+    el('strong', {}, part.title), part.between ? el('p', {}, part.between) : null, el('pre', {}, part.out), part.cut ? el('p', {}, words.CUT) : null)))
   const groups = lists.flatMap((list, i) => [found.lines[i] ? el('p', {}, found.lines[i]) : null, list, answers(found.parts[i])])
-  const said = [...found.notes, ...random ? [words.NOTE.random] : []]
-  const buttons = afterResult(job, found, { parts: found.parts.flat(), notes: said }, !random)
-  arrange(body, [...found.facts.map(f => el('p', {}, f)), notes(said), ...groups, KEYS.changes, reasons(job.rows), buttons])
+  const buttons = afterResult(job, found, { parts: found.parts.flat(), notes: found.notes })
+  arrange(body, [...found.facts.map(f => el('p', {}, f)), notes(found.notes), ...groups, KEYS.changes, reasons(job.rows), buttons])
 }
 
 function show(job, lists) {
@@ -144,8 +135,14 @@ function show(job, lists) {
   say.textContent = found.headline
   const parts = [...found.facts.map(f => el('p', {}, f)), notes(found.notes)].filter(Boolean)
   const jars = lists.flatMap((list, i) => found.lines[i] ? [el('p', {}, found.lines[i]), list] : [list])
-  const buttons = afterResult(job, found, { notes: found.notes }, true)
+  const buttons = afterResult(job, found, { notes: found.notes })
   arrange(body, [...found.lines.length ? [...jars, ...parts] : [...parts, ...jars], KEYS.true, reasons(job.rows), buttons])
+}
+
+// The code changes by itself, so there is no story and nothing to copy.
+function showRandom(job, lists) {
+  say.textContent = words.RANDOM
+  arrange(body, [notes([words.NOTE.random]), ...lists, job.way === 'true' ? KEYS.true : null, reasons(job.rows)])
 }
 
 async function run(signal) {
@@ -162,20 +159,18 @@ async function run(signal) {
 
   let done = 0
   const started = performance.now()
-  const end = await inBox({
-    pkg: job.pkg, rows, kind: job.way === 'changes' ? 'code' : 'line', code: job.code, want: job.want,
+  const box = { pkg: job.pkg, kind: job.way === 'changes' ? 'code' : 'line', code: job.code, want: job.want }
+  let end = await inBox({
+    ...box, rows,
     onRow: (i, result) => { Object.assign(rows[i], result); paint(jars.get(rows[i]), rows[i]) },
     onCount: (n, total) => { done = n; bar.value = n; count.textContent = words.progress(n, total) }
   }, signal)
+  // No claim until the answers that matter came out the same a second time.
+  if (end.end === 'done') end = await recheck(box, doubtful(job.groups.map(g => g.rows)), signal)
   job.ms += performance.now() - started
   if (signal.reason === 'replaced') return
 
-  if (end.end === 'done' && job.way === 'true') return show(job, lists)
-  if (end.end === 'done') {
-    const random = await changesByItself(job, signal)
-    if (signal.reason !== 'replaced') showChanges(job, lists, jars, random)
-    return
-  }
+  if (end.end === 'done') return end.differs ? showRandom(job, lists) : job.way === 'true' ? show(job, lists) : showChanges(job, lists, jars)
   if (end.end === 'typo') { say.textContent = words.typo(end.msg); body.replaceChildren(); return }
   say.textContent = words.partial(end.end, end.why, done, rows.length)
   if (end.why === 'noBox') { body.replaceChildren(); return }
