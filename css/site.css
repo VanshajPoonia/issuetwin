@@ -32,6 +32,7 @@ h1:focus-visible { outline: 0 }
 .banner { margin-bottom: 20px; padding: 12px 16px; background: var(--glass); color: var(--ground); font-weight: 600 }
 footer { padding-block: 56px 48px; font-size: 15px }
 footer p { max-width: 72ch }
+footer a { display: inline-flex; align-items: center; min-height: 44px }
 
 /* The report: one sheet of paper that holds the form and its button. */
 form, .bar { background: var(--paper); color: var(--ground) }

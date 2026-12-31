@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'
 import { serve } from '../tools/serve.mjs'
 
-const need = createRequire(process.env.PLAYWRIGHT_FROM ?? `${process.env.HOME}/Code/.worktrees/zenquanta-zq/package.json`)
+const need = createRequire(process.env.PLAYWRIGHT_FROM ?? new URL('../package.json', import.meta.url))
 const { chromium } = need('@playwright/test')
 const PARTS = ['box', 'replies', 'proof', 'cases', 'share', 'project', 'first', 'sample', 'ui', 'live']
 

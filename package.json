@@ -8,6 +8,7 @@
     "start": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs",
     "browser": "node tests/browser.mjs",
-    "confirm": "node tools/confirm.mjs"
+    "confirm": "node tools/confirm.mjs",
+    "site": "rm -rf site && mkdir site && cp -R index.html 404.html box.html _headers css js img fonts bugs site/"
   }
 }

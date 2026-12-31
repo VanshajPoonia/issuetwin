@@ -61,6 +61,13 @@ export default async function ({ browser, check, server }) {
     return out
   })
 
+  await check('the page cannot be framed and the box is closed even when opened by itself', async () => {
+    const policy = async path => (await fetch(HOME + path)).headers.get('content-security-policy')
+    assert.deepEqual([await policy(''), await policy('box.html')], ["frame-ancestors 'none'", 'sandbox allow-scripts'])
+    const lost = await fetch(`${HOME}nowhere`)
+    assert.deepEqual([lost.status, /This jar is empty/.test(await lost.text())], [404, true])
+  })
+
   await check('npm metadata is read and trimmed', async () => {
     const got = await page.evaluate(async () => {
       const { load, majors } = await import('/js/registry.js')

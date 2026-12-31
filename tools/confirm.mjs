@@ -56,7 +56,7 @@ export async function confirm({ page, list = root('list.json'), out = root('chec
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const need = createRequire(process.env.PLAYWRIGHT_FROM ?? `${process.env.HOME}/Code/.worktrees/zenquanta-zq/package.json`)
+  const need = createRequire(process.env.PLAYWRIGHT_FROM ?? new URL('../package.json', import.meta.url))
   const { chromium } = need('@playwright/test')
   const server = await serve()
   let browser

@@ -2,6 +2,10 @@
 
 When was this bug born? Run your code on every release of an npm package. It all happens in your browser.
 
+**Try it: https://issuetwin.pages.dev**
+
+![A real lodash bug in its jars](img/preview.png)
+
 ## What it does
 
 - **Born when?** Write one line that should be true. See the releases where it failed. Or paste code and see where its answer changed.
@@ -49,7 +53,7 @@ Run it again before every publish. If an old release changed its answer the comm
 
 `npm test` needs no network.
 
-`npm run browser` needs Chrome and Playwright. It never opens a window. Set `PLAYWRIGHT_FROM` to a `package.json` that can load `@playwright/test`. The parts are `box`, `replies`, `proof`, `cases`, `share`, `project`, `first`, `ui` and `live`. Name some to run only those:
+`npm run browser` needs Chrome and Playwright. It never opens a window. Run `npm install --no-save @playwright/test` first, or set `PLAYWRIGHT_FROM` to a `package.json` that can load it. Stop `npm start` before, because both use port 8940. The parts are `box`, `replies`, `proof`, `cases`, `share`, `project`, `first`, `sample`, `ui` and `live`. Name some to run only those:
 
 ```
 npm run browser -- box cases
@@ -59,9 +63,7 @@ Only the `live` and `ui` parts talk to npm and jsDelivr.
 
 ## Before publishing
 
-- Send `Content-Security-Policy: sandbox allow-scripts` for `box.html`.
-- Send `frame-ancestors 'none'` for the page.
-- Change the default `PLAYWRIGHT_FROM` in `tests/browser.mjs` and `tools/confirm.mjs`. It points at a folder on one machine.
+`npm run site` puts the files for the web in `site/`. The host has to send what `_headers` says. Cloudflare Pages reads that file by itself.
 
 ## Licence
 
