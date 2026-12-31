@@ -212,7 +212,7 @@ function judged(kinds) {
   }
   if (breaks) return `This update breaks ${breaks} of your ${n} lines.`
   if (unknown) return `We can't say. ${unknown} of your ${n} lines could not run.`
-  if (was) return `${was} of your ${n} lines ${was === 1 ? 'was' : 'were'} already false on your version.`
+  if (was) return `${was} of your ${n} lines ${was === 1 ? 'was false before and still is' : 'were false before and still are'}.`
   if (fixed) return `Nothing breaks. ${fixed} of your ${n} lines ${fixed === 1 ? 'becomes' : 'become'} true.`
   return `All ${n} lines stay true. We checked only these.`
 }
