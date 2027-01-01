@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { readIssue, packageOf } from '../js/issue.js'
+import { readIssue, packageOf, lineOn } from '../js/issue.js'
 
 const real = globalThis.fetch
 afterEach(() => { globalThis.fetch = real })
@@ -127,4 +127,25 @@ test('then the name of the repo itself, small letters first', async () => {
 test('npm being down is said and not taken for no package', async () => {
   fake(() => reply('{"name":"zod"}'))
   await assert.rejects(packageOf(ZOD, [], npm({ zod: Object.assign(Error('network'), { code: 'network' }) }).load), code('network'))
+})
+
+const released = list => list.map(([v, date, gone = false]) => ({ v, date: date && `${date}T12:00:00.000Z`, gone }))
+
+// zod as it was: 3.0 came after issue 91 was written.
+const RELEASES = released([['1.0.0', '2020-03-07'], ['1.9.1', '2020-07-17'], ['1.11.17', '2020-12-06'], ['3.0.0', '2021-05-16'], ['3.22.4', '2023-10-04']])
+
+test('zod 91 from 17 July 2020 starts on 1.x', () => {
+  assert.equal(lineOn(RELEASES, '2020-07-17T08:00:00Z'), '1')
+})
+
+test('the newest line of that day counts, also when an older one got a later fix', () => {
+  const rows = released([['1.0.0', '2020-01-01'], ['2.0.0', '2020-02-01'], ['1.0.1', '2020-03-01']])
+  assert.equal(lineOn(rows, '2020-04-01T00:00:00Z'), '2')
+  assert.equal(lineOn(rows, '2020-02-01T00:00:00Z'), '2', 'the same day counts')
+})
+
+test('a day before the first release or no day at all is the newest line', () => {
+  assert.equal(lineOn(RELEASES, '2019-01-01T00:00:00Z'), 'newest')
+  assert.equal(lineOn(RELEASES, undefined), 'newest')
+  assert.equal(lineOn(released([['4.0.0', '2030-01-01', false], ['1.0.0', null], ['2.0.0', '2019-01-01', true]]), '2020-01-01T00:00:00Z'), 'newest')
 })

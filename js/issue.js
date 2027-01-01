@@ -1,5 +1,6 @@
 // One public issue from GitHub, and which package it is about. Nothing here touches the page.
 import { goodName } from './imports.js'
+import { parse } from './versions.js'
 import { issueAt } from './paste.js'
 
 const LIMIT = 1e6
@@ -74,4 +75,11 @@ export async function packageOf({ owner, repo }, pkgs, load, { signal } = {}) {
   }
   for (const name of new Set([await manifest(owner, repo, signal), repo.toLowerCase(), repo])) if (name && goodName(name) && await lives(name)) return name
   return null
+}
+
+// The major that was newest on that day. 'newest' when nothing was out yet.
+export function lineOn(rows, date) {
+  const day = String(date ?? '').slice(0, 10)
+  const out = rows.filter(r => !r.gone && r.date && r.date.slice(0, 10) <= day)
+  return out.length ? String(Math.max(...out.map(r => parse(r.v).nums[0]))) : 'newest'
 }

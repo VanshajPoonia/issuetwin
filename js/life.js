@@ -1,7 +1,7 @@
 // Part 1: a piece of code on every release of one package.
 import { load, majors } from './registry.js'
 import { prepare } from './imports.js'
-import { openIssue, reads } from './from.js'
+import { openIssue, reads, current, restore, drop, startLine, picked, watch } from './from.js'
 import { parse } from './versions.js'
 import { answer, doubtful, life } from './story.js'
 import { auto, mark, next } from './verdict.js'
@@ -31,6 +31,7 @@ function offer(rows) {
   releases.length = 2
   for (const { major } of majors(rows)) releases.add(new Option(`${major}.x`, String(major)))
   releases.value = [...releases.options].some(o => o.value === keep) ? keep : 'newest'
+  startLine(rows, releases.value, choose)
 }
 
 // Whatever still runs belongs to the old form.
@@ -50,6 +51,7 @@ export const fromLink = ({ codes, ...state }) => fill({ ...state, code: codes[0]
 
 export function fill({ pkg: name, major = 'newest', code: source, want: should = 'true', bug = [] }) {
   forget()
+  drop()
   empty()
   took.replaceChildren()
   pkg.value = name
@@ -129,12 +131,16 @@ async function ready(signal) {
     .map(r => ({ ...r, state: r.gone ? 'none' : 'wait', why: r.gone ? words.REASON.gone : '' }))
   const groups = picked.map(major => ({ major, rows: rows.filter(r => majorOf(r) === major) }))
   return {
-    pkg: name, repo: found.repo, code: made.code, parts: made.parts, source, want, sent, groups, rows, newest, all: wanted === 'all', every: found.rows.length,
+    pkg: name, repo: found.repo, from: current(), code: made.code, parts: made.parts, source, want, sent, groups, rows, newest, all: wanted === 'all', every: found.rows.length,
     left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0
   }
 }
 
-const reuse = (job, state) => { fill({ pkg: job.pkg, major: job.all ? 'all' : String(job.groups.at(-1).major), code: job.source, want: job.want, ...state }); button.start() }
+const reuse = (job, state) => {
+  fill({ pkg: job.pkg, major: job.all ? 'all' : String(job.groups.at(-1).major), code: job.source, want: job.want, ...state })
+  restore(job.from)
+  button.start()
+}
 
 // Draws the finished run. bad holds the answers that are the bug, or null when nobody said so yet.
 function show(job, bad, said) {
@@ -181,7 +187,9 @@ function show(job, bad, said) {
   const report = { headline: found.headline, lines: found.lines, parts: lives ? sides(marked, bad) : told.parts.flat(), facts: found.facts, notes: found.notes.filter(n => n !== words.NOTE.unseen), code: job.source }
   const picture = { headline: found.headline, pkg: job.pkg, code: job.source, jars: rows.map((r, i) => ({ state: r.state, letter: lives ? '' : told.letters[i] })) }
   const tools = after({ share: shared, report, picture })
-  const act = fix ? fix.node : nextStep(step, { job, marked, report, tools, story: lives ? life(marked.at(-1).rows) : null, run: major => reuse(job, { major, bug }) })
+  // Code from an issue goes back to it, once there is something to say.
+  const issue = lives && rows.some(r => r.state !== 'none') ? job.from : null
+  const act = fix ? fix.node : nextStep(step, { job, marked, report, tools, issue, story: lives ? life(marked.at(-1).rows) : null, run: major => reuse(job, { major, bug }) })
   section.toggleAttribute('data-done', true)
   const key = fix ? null : lives ? KEYS.life : told.letters.some(Boolean) ? KEYS.changes : null
   for (const k of Object.values(KEYS)) k.hidden = k !== key
@@ -208,7 +216,7 @@ function showUnsure(job, lists, headline, said = []) {
 
 // What openIssue may touch. A piece of an issue is new code, so nothing of the old form stays.
 const issueForm = {
-  took, say, need, pkg, offer,
+  took, say, need, pkg, releases, offer,
   put(pieces, at, about) {
     releases.length = 2
     want = 'true'
@@ -274,6 +282,7 @@ export const stop = button.stop
 form.addEventListener('input', e => {
   forget()
   empty()
+  if (e.target === releases) picked()
   if (e.target !== code) return
   want = 'true'
   sent = []
@@ -281,6 +290,7 @@ form.addEventListener('input', e => {
   took.replaceChildren()
   if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') understand()
 })
+watch(code, releases)
 // Typed code names its package once the field is left, not at every letter.
 code.addEventListener('change', () => {
   const { pieces } = readPaste(code.value)

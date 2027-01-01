@@ -159,4 +159,77 @@ export default async function ({ browser, check }) {
     assert.deepEqual([...await value(page, '#lifeCode'), await page.locator('main img[src="x"], main img[src="y"]').count(), dialogs, errors], [code, 0, [], []])
     await context.close()
   })
+
+  // Reads the issue and runs its code. Answers the next step.
+  async function ran(page, link = LINK) {
+    await paste(page, link)
+    await readIt(page)
+    await press(page)
+    return page.locator('#lifeBody .next')
+  }
+  const back = page => page.locator('#lifeBody a.go', { hasText: 'Copy and open issue 91' })
+
+  await check('the run starts on the line of that day and the next step goes back to the issue', async () => {
+    const { context, page, errors } = await setup({ release: (pkg, v) => `export const check = () => ${v.startsWith('3') || n(v) < 3}` })
+    await paste(page, LINK)
+    await readIt(page)
+    assert.deepEqual(await value(page, '#lifeReleases'), ['1'])
+    assert.match(await text(page, '#lifeTook'), /from 17 July 2020\. We start with 1\.x, the newest line on that day\. Read the code, then run it\./)
+    await press(page)
+    assert.equal(await text(page, '#lifeSay'), 'Born in 1.0.3. Still alive in the newest 1.x.')
+    const link = back(page)
+    assert.deepEqual([await link.getAttribute('href'), await link.getAttribute('rel'), await link.getAttribute('target')], [LINK, 'noreferrer', '_blank'])
+    assert.match(await text(page, '#lifeBody .next'), /^Copy and open issue 91Paste it at the bottom of the issue\. We send nothing\./)
+    assert.deepEqual([await page.locator('#lifeBody .next .go').count(), await page.locator('#lifeBody .next button.quiet').allTextContents()], [1, ['Run it on 3.x too']])
+    // The press copies the comment. The page does not leave.
+    await page.evaluate(() => addEventListener('click', e => e.preventDefault(), true))
+    await link.click()
+    assert.match(await page.evaluate(() => window.copied), /^\*\*Born in 1\.0\.3\.[\s\S]*check\(n\) === true/)
+    await page.click('#lifeBody >> text=Run it on 3.x too')
+    await page.waitForFunction(() => document.querySelector('#lifeSay').textContent === 'Healthy in every 3.x release.')
+    assert.equal(await back(page).count(), 1, 'still the same issue')
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  await check('with an issue a live bug offers no new one and an update comes second', async () => {
+    const packages = { zod: meta(VERSIONS.slice(0, 5), REPO) }
+    for (const [release, said, second] of [
+      [(pkg, v) => `export const check = () => ${n(v) < 3}`, /It is still there in 1\.0\.4, the newest release\./, []],
+      [(pkg, v) => `export const check = () => ${n(v) !== 2}`, /It is gone since 1\.0\.3\./, ['Copy the install command']]
+    ]) {
+      const { context, page } = await setup({ packages, release })
+      const next = await ran(page)
+      assert.match(await next.textContent(), said)
+      assert.deepEqual([await back(page).count(), await next.locator('button').allTextContents(), await page.locator('#lifeBody a[href*="/issues/new"]').count()], [1, second, 0])
+      await context.close()
+    }
+  })
+
+  await check('typing keeps the issue and replacing everything drops it', async () => {
+    const { context, page } = await setup()
+    await paste(page, LINK)
+    await readIt(page)
+    await page.focus('#lifeCode')
+    await page.keyboard.press('End')
+    await page.keyboard.type(' ')
+    await press(page)
+    assert.equal(await back(page).count(), 1)
+    await paste(page, "import { check } from 'zod'\ncheck()")
+    assert.deepEqual(await value(page, '#lifeReleases'), ['newest'], 'the line of the issue goes with its code')
+    await press(page)
+    assert.deepEqual([await back(page).count(), await text(page, '#lifeSay') !== ''], [0, true])
+    await context.close()
+  })
+
+  await check('a package named by hand starts on the line of the issue too', async () => {
+    const { context, page } = await setup({ issues: { 91: { issue: { body: fenced('z.check() === true') } } }, packages: { zod: meta(VERSIONS) } })
+    await paste(page, LINK)
+    await readIt(page)
+    await page.fill('#lifePkg', 'zod')
+    await press(page)
+    assert.deepEqual([...await value(page, '#lifeReleases'), await text(page, '#lifeSay')], ['1', 'Healthy in every 1.x release.'])
+    assert.equal(await back(page).count(), 1)
+    await context.close()
+  })
 }

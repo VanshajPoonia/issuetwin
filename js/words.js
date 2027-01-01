@@ -293,7 +293,7 @@ const clock = date => {
 export const ISSUE = {
   button: n => `Read issue ${n}`,
   reading: n => `Reading issue ${n}`,
-  from: ({ owner, repo, number }, date) => `Issue ${number} of ${owner}/${repo}, from ${day(date)}. Read the code, then run it.`,
+  from: ({ owner, repo, number, created, line }) => [`Issue ${number} of ${owner}/${repo}, from ${day(created)}.`, line && `We start with ${line}.x, the newest line on that day.`, 'Read the code, then run it.'].filter(Boolean).join(' '),
   piece: (i, n) => `This is piece ${i} of ${n} in it.`,
   gone: () => 'GitHub does not show this issue. It can be private, moved or gone. Paste its text instead.',
   limit: until => `GitHub lets one network read 60 issues an hour without an account. That is used up until ${clock(until)}. Paste the text instead.`,
@@ -301,7 +301,9 @@ export const ISSUE = {
   network: () => "We can't reach GitHub. Paste the text instead.",
   tooBig: () => 'This issue is too big to read. Paste the code you want to run.',
   noCode: 'This issue has no code in it. Code in the comments is not read. Paste the code you want to run.',
-  which: 'Which package is it? The issue does not say.'
+  which: 'Which package is it? The issue does not say.',
+  back: n => `Copy and open issue ${n}`,
+  send: 'Paste it at the bottom of the issue. We send nothing.'
 }
 export const title = (story, rows) => {
   const e = story.events.findLast(e => e.kind !== 'gone')

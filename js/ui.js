@@ -146,19 +146,25 @@ export function after({ share, report, picture, copy = true }) {
   const area = el('textarea', { readOnly: true, rows: 6, className: 'paste' })
   const fallback = el('label', { className: 'field', hidden: true }, AFTER.here, area)
 
+  // false when the clipboard refused. The text then stands in a field to copy by hand.
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      fallback.hidden = false
+      area.value = text
+      area.focus()
+      area.select()
+      return false
+    }
+  }
+
   function copies(label, text, className = '') {
     const button = el('button', { type: 'button', className }, label)
     let timer
     button.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(text())
-      } catch {
-        fallback.hidden = false
-        area.value = text()
-        area.focus()
-        area.select()
-        return
-      }
+      if (!await copy(text())) return
       button.textContent = AFTER.copied
       clearTimeout(timer)
       timer = setTimeout(() => { button.textContent = label }, 1500)
@@ -174,7 +180,7 @@ export function after({ share, report, picture, copy = true }) {
     el('a', { href, download: `issuetwin-${share.pkg.replace(/^@/, '').replace('/', '_')}.png` }).click()
     setTimeout(() => URL.revokeObjectURL(href), 10000)
   }
-  return { copies, run, link, node: el('div', { className: 'results' },
+  return { copies, copy, comment: issue, run, link, node: el('div', { className: 'results' },
     el('div', { className: 'after' }, copy ? copies(AFTER.issue, issue) : null, url ? copies(AFTER.link, () => url) : null, copy ? download : null),
     fallback) }
 }

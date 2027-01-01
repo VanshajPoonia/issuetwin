@@ -1,8 +1,44 @@
 // The screen side of starting from an issue. js/issue.js asks, this fills the form.
 import { load } from './registry.js'
-import { readIssue, packageOf } from './issue.js'
+import { readIssue, packageOf, lineOn } from './issue.js'
 import { fenced, best, readPaste } from './paste.js'
 import { ISSUE, ERROR } from './words.js'
+import { el } from './ui.js'
+
+// The issue the code in the field came from. pending means its day still picks the releases.
+let from = null
+export const current = () => from && { ...from }
+export const restore = saved => { from = saved && { ...saved, pending: false } }
+export const drop = () => { from = null }
+const tell = () => { from.said.textContent = ISSUE.from(from) }
+
+// An issue starts on the line that was newest on its day.
+export function startLine(rows, releases, choose) {
+  if (!from?.pending || releases !== 'newest') return
+  const line = lineOn(rows, from.created)
+  from.line = line === 'newest' ? null : line
+  if (from.line) choose(from.line)
+  tell()
+}
+
+// Somebody picked the releases, so the day of the issue no longer does.
+export function picked() {
+  if (!from) return
+  from.pending = false
+  from.line = null
+  tell()
+}
+
+// Replacing everything in the field is new code and not the issue's. A line its day picked goes with it.
+export function watch(area, releases) {
+  let whole = false
+  area.addEventListener('beforeinput', () => { whole = !area.selectionStart && area.selectionEnd === area.value.length })
+  area.addEventListener('input', () => {
+    if (!whole && area.value.trim()) return
+    if (from?.line && releases.value === from.line) releases.value = 'newest'
+    drop()
+  })
+}
 
 // What the button says while a link to an issue is in the field.
 export function reads(text) {
@@ -11,9 +47,10 @@ export function reads(text) {
 }
 
 // Reads the issue and fills the form. Running it is a second press, because it is a stranger's code.
-// form: { took, say, need, pkg, put(pieces, at, about), offer(rows) }
+// form: { took, say, need, pkg, releases, put(pieces, at, about), offer(rows) }
 export async function openIssue(link, signal, form) {
   const { took, say, need, pkg } = form
+  drop()
   took.replaceChildren(ISSUE.reading(link.number))
   let issue, failed
   try {
@@ -29,9 +66,12 @@ export async function openIssue(link, signal, form) {
   if (failed) { say.textContent = ISSUE[failed.code](failed.until); return }
   const pieces = fenced(issue.body)
   if (!pieces.length) { say.textContent = ISSUE.noCode; return }
-  const at = best(pieces, null), said = ISSUE.from(link, issue.created)
+  const at = best(pieces, null)
+  from = { ...link, created: issue.created, line: null, pending: form.releases.value !== 'all', said: el('span') }
+  const { said } = from
+  tell()
   pkg.value = ''
-  form.put(pieces, at, i => pieces.length > 1 ? `${said} ${ISSUE.piece(i + 1, pieces.length)}` : said)
+  form.put(pieces, at, i => el('span', {}, said, pieces.length > 1 ? ` ${ISSUE.piece(i + 1, pieces.length)}` : ''))
 
   let found, name
   try {
