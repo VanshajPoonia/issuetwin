@@ -1,25 +1,16 @@
 // The one thing worth doing after a run, and the two repairs for code that says nothing.
 import { newIssue, searchIssues } from './file.js'
-import { NOTHING, NEXT, REPAIR, ISSUE, ASK, title, fence } from './words.js'
+import { NEXT, REPAIR, ISSUE, ASK, title, fence } from './words.js'
 import { el } from './ui.js'
 
 const main = (label, props = {}, look = 'go') => el(props.href ? 'a' : 'button', { className: look, ...props.href ? { target: '_blank', rel: 'noreferrer' } : { type: 'button' }, ...props }, label)
-const PAGE = new Set(['document', 'window', 'localStorage', 'navigator', 'await'])
 const panel = (...nodes) => el('div', { className: 'next' }, ...nodes)
 
-// Code that printed nothing, used a name without an import or is false everywhere.
-export function repair({ pkg, source, rows }, runAgain) {
-  const outs = rows.filter(r => r.out != null).map(r => r.out)
-  if (!outs.length) return null
-  if (outs.every(o => o === NOTHING)) {
-    const last = [...source.matchAll(/^(?:const|let|var)\s+([\w$]+)\s*=/gm)].at(-1)?.[1]
-    return { headline: REPAIR.silent, node: panel(el('p', {}, REPAIR.silentWhy), last ? main(REPAIR.print(last), { onclick: () => runAgain(`${source}\nconsole.log(${last})`) }) : null) }
-  }
-  const bare = outs.map(o => /^Stopped: ReferenceError: ([A-Za-z_$][\w$]*) is not defined$/m.exec(o)?.[1])
-  // A name the package itself misses, or one only a page has, is not a missing import.
-  const theirs = source.split(/[^\w$]+/).includes(bare[0]) && !PAGE.has(bare[0])
-  if (theirs && bare.every(b => b === bare[0])) return { headline: REPAIR.bare(bare[0]), node: panel(el('p', {}, REPAIR.bareWhy(bare[0], pkg)), main(REPAIR.add(bare[0], pkg), { onclick: () => runAgain(`import { ${bare[0]} } from '${pkg}'\n${source}`) })) }
-  return null
+// The way out for code that said nothing. lack comes from lacks() in verdict.js.
+export function repair({ headline, name }, pkg, source, runAgain) {
+  if (name) return { headline, node: panel(el('p', {}, REPAIR.bareWhy(name, pkg)), main(REPAIR.add(name, pkg), { onclick: () => runAgain(`import { ${name} } from '${pkg}'\n${source}`) })) }
+  const last = [...source.matchAll(/^(?:const|let|var)\s+([\w$]+)\s*=/gm)].at(-1)?.[1]
+  return { headline, node: panel(el('p', {}, REPAIR.silentWhy), last ? main(REPAIR.print(last), { onclick: () => runAgain(`${source}\nconsole.log(${last})`) }) : null) }
 }
 
 // The text for a new issue. Outputs are cut so the whole fits in a link.

@@ -1,6 +1,6 @@
 // Turns what every release printed into the life of a bug, once somebody or the code itself says which answer is the bug.
 import { answer, life } from './story.js'
-import { STOPPED, REASON } from './words.js'
+import { STOPPED, REASON, NOTHING, REPAIR } from './words.js'
 
 const ran = r => r.out != null
 export const stopped = r => ran(r) && r.out.split('\n').some(l => l.startsWith(STOPPED))
@@ -11,6 +11,19 @@ export function speaks(rows) {
   return told.length > 0 && told.every(r => r.out === 'true' || r.out === 'false')
 }
 export const auto = rows => speaks(rows) && rows.some(r => r.out === 'true') ? new Set(['false']) : null
+
+const PAGE = new Set(['document', 'window', 'localStorage', 'navigator', 'await'])
+
+// Code that printed nothing or used a name without an import. step.js draws the way out.
+export function lacks({ source, rows }) {
+  const outs = rows.filter(r => r.out != null).map(r => r.out)
+  if (!outs.length) return null
+  if (outs.every(o => o === NOTHING)) return { headline: REPAIR.silent }
+  const bare = outs.map(o => /^Stopped: ReferenceError: ([A-Za-z_$][\w$]*) is not defined$/m.exec(o)?.[1])
+  // A name the package itself misses, or one only a page has, is not a missing import.
+  const theirs = source.split(/[^\w$]+/).includes(bare[0]) && !PAGE.has(bare[0])
+  return theirs && bare.every(b => b === bare[0]) ? { headline: REPAIR.bare(bare[0]), name: bare[0] } : null
+}
 
 // bad holds answers as answer() gives them, so the text on the page decides. Nothing printed is an answer too.
 export function mark(rows, bad) {

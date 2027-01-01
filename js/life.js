@@ -1,17 +1,17 @@
 // Part 1: a piece of code on every release of one package.
 import { load, majors } from './registry.js'
+import { choose, measure, first, verdict } from './job.js'
 import { prepare } from './imports.js'
 import { openIssue, reads, current, restore, drop, startLine, picked, watch, setUp, offerButton } from './from.js'
-import { parse } from './versions.js'
-import { answer, doubtful, life } from './story.js'
-import { auto, mark, next } from './verdict.js'
+import { life } from './story.js'
+import { auto } from './verdict.js'
 import { readPaste, best, packageName } from './paste.js'
 import { digest } from './link.js'
 import { EXAMPLES } from './examples.js'
 import { repair, nextStep } from './step.js'
 import { sides, merged, testFor } from './report.js'
 import * as words from './words.js'
-import { el, grow, jar, paint, jarList, shelf, arrange, notes, reasons, inBox, recheck, reveal, mainButton, after } from './ui.js'
+import { el, grow, jar, paint, jarList, shelf, arrange, notes, reasons, reveal, mainButton, after } from './ui.js'
 
 const $ = id => document.getElementById(id)
 const form = $('lifeForm'), pkg = $('lifePkg'), releases = $('lifeReleases'), code = $('lifeCode'), took = $('lifeTook')
@@ -20,9 +20,7 @@ const KEYS = { life: $('lifeKey'), changes: $('changeKey') }
 // want: only an old link still asks for a throw. sent: the answers a link calls the bug.
 let resume = null, want = 'true', sent = []
 
-const majorOf = row => parse(row.v).nums[0]
-
-function choose(value) {
+function pick(value) {
   if (![...releases.options].some(o => o.value === value)) releases.add(new Option(`${value}.x`, value))
   releases.value = value
 }
@@ -32,7 +30,7 @@ function offer(rows) {
   releases.length = 2
   for (const { major } of majors(rows)) releases.add(new Option(`${major}.x`, String(major)))
   releases.value = [...releases.options].some(o => o.value === keep) ? keep : 'newest'
-  startLine(rows, releases.value, choose)
+  startLine(rows, releases.value, pick)
 }
 
 // Whatever still runs belongs to the old form.
@@ -65,7 +63,7 @@ export function fill({ pkg: name, major = 'newest', code: source, want: should =
   took.replaceChildren()
   pkg.value = name
   releases.length = 2
-  choose(String(major))
+  pick(String(major))
   code.value = source
   want = should
   sent = bug
@@ -134,15 +132,7 @@ async function ready(signal) {
     return
   }
   offer(found.rows)
-  const all = majors(found.rows).map(m => m.major), newest = all.at(-1), wanted = releases.value
-  const picked = wanted === 'all' ? all : [all.includes(Number(wanted)) ? Number(wanted) : newest]
-  const rows = found.rows.filter(r => picked.includes(majorOf(r)))
-    .map(r => ({ ...r, state: r.gone ? 'none' : 'wait', why: r.gone ? words.REASON.gone : '' }))
-  const groups = picked.map(major => ({ major, rows: rows.filter(r => majorOf(r) === major) }))
-  return {
-    pkg: name, repo: found.repo, from: current(), code: made.code, parts: made.parts, source, want, sent, groups, rows, newest, all: wanted === 'all', every: found.rows.length,
-    left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0
-  }
+  return { pkg: name, repo: found.repo, from: current(), code: made.code, parts: made.parts, source, want, sent, ms: 0, ...choose(found, releases.value) }
 }
 
 const reuse = (job, state) => {
@@ -153,23 +143,16 @@ const reuse = (job, state) => {
 
 // Draws the finished run. bad holds the answers that are the bug, or null when nobody said so yet.
 function show(job, bad, said) {
-  const marked = job.groups.map(g => ({ ...g, rows: bad ? mark(g.rows, bad) : g.rows })), rows = marked.flatMap(g => g.rows)
-  const seconds = (job.ms / 1000).toFixed(1), plain = job.want !== 'true'
-  const told = words.changeWords({ groups: job.groups, left: job.left, seconds })
-  const fix = plain ? null : repair(job, text => reuse(job, { code: text }))
-  const lives = bad !== null || plain
-  const found = lives ? words.lifeWords({ groups: marked, newest: job.newest, left: job.left, want: job.want, seconds, told: said }) : told
-  if (lives && rows.some(r => r.unseen && r.state === 'bug')) found.notes.unshift(words.NOTE.unseen)
-  if (lives && !plain && !said && rows.some(r => r.state === 'bug')) found.notes.unshift(words.NOTE.bare)
+  const { marked, rows, told, fix: lack, lives, found, kinds, step, shared } = verdict(job, bad, said)
+  const fix = lack && repair(lack, job.pkg, job.source, text => reuse(job, { code: text }))
+  const plain = job.want !== 'true'
   say.textContent = fix?.headline ?? found.headline
   const jars = rows.map((r, i) => { const li = jar(r); if (!lives) paint(li, r, told.letters[i]); return li })
   const kindOf = rows.map((r, i) => lives ? r.state : told.letters[i])
   let at = 0
   const shelves = marked.flatMap((g, i) => [found.lines[i] ? el('p', {}, found.lines[i]) : null, shelf(jars.slice(at, at + g.rows.length), kindOf.slice(at, at += g.rows.length))])
 
-  // Every different answer once, with the press that calls it the bug.
-  const kinds = new Map()
-  for (const part of told.parts.flat()) kinds.has(part.key) ? kinds.get(part.key).push(part) : kinds.set(part.key, [part])
+  // Each answer with the press that calls it the bug.
   const press = key => {
     const now = new Set(said ? bad : [])
     bad?.has(key) ? now.delete(key) : now.add(key)
@@ -189,16 +172,12 @@ function show(job, bad, said) {
   }))
   const answers = plain || fix || !kinds.size ? null : lives ? (said || kinds.size > 1) && el('details', { open: said }, el('summary', {}, words.NEXT.every(kinds.size)), cards) : el('div', { className: 'results' }, el('p', { className: 'ask' }, kinds.size > 1 ? words.NEXT.which : words.NEXT.only), cards)
 
-  const same = lives ? marked.every(g => life(g.rows).end === 'clean') : kinds.size === 1
-  const step = same && !job.all && job.every > job.rows.length ? { kind: 'older' } : lives ? next(marked, job.newest) : { kind: 'none' }
-  const bug = said ? [...bad].map(digest) : []
-  const shared = { see: 'life', way: plain ? 'true' : 'changes', pkg: job.pkg, major: job.all ? 'all' : String(job.groups[0].major), want: job.want, codes: [job.source], bug }
   const report = { headline: found.headline, lines: found.lines, parts: lives ? sides(marked, bad) : told.parts.flat(), facts: found.facts, notes: found.notes.filter(n => n !== words.NOTE.unseen), code: job.source }
   const picture = { headline: found.headline, pkg: job.pkg, code: job.source, jars: rows.map((r, i) => ({ state: r.state, letter: lives ? '' : told.letters[i] })) }
   const tools = after({ share: shared, report, picture, test: testFor(job, marked, bad) })
   // Code from an issue goes back to it, once there is something to say.
   const issue = lives && rows.some(r => r.state !== 'none') ? job.from : null
-  const act = fix ? fix.node : nextStep(step, { job, marked, report, tools, issue, story: lives ? life(marked.at(-1).rows) : null, run: major => reuse(job, { major, bug }) })
+  const act = fix ? fix.node : nextStep(step, { job, marked, report, tools, issue, story: lives ? life(marked.at(-1).rows) : null, run: major => reuse(job, { major, bug: shared.bug }) })
   section.toggleAttribute('data-done', true)
   offerButton(tools)
   const key = fix ? null : lives ? KEYS.life : told.letters.some(Boolean) ? KEYS.changes : null
@@ -245,29 +224,21 @@ async function run(signal) {
   body.replaceChildren(...[words.many(rows.length) && el('p', {}, words.many(rows.length))].filter(Boolean), bar, count, ...lists)
   reveal(say)
 
-  let done = 0
-  const started = performance.now(), plain = job.want !== 'true'
-  const box = { pkg: job.pkg, kind: plain ? 'line' : 'code', code: job.code, parts: job.parts, want: job.want }
-  let end = await inBox({
-    ...box, rows,
-    onRow: (i, result) => { Object.assign(rows[i], result); paint(jars.get(rows[i]), rows[i]) },
-    onCount: (n, total) => { done = n; bar.value = n; count.textContent = words.progress(n, total) }
-  }, signal)
-  // No claim until the answers that matter came out the same a second time.
-  const again = end.end === 'done'
-  if (again) end = await recheck(box, doubtful(job.groups.map(g => g.rows)), signal)
-  job.ms += performance.now() - started
+  const end = await measure(job, signal, {
+    onRow: i => paint(jars.get(rows[i]), rows[i]),
+    onCount: (n, total) => { bar.value = n; count.textContent = words.progress(n, total) }
+  })
   if (signal.reason === 'replaced') return
 
   if (end.end === 'done') {
     if (end.differs) return showUnsure(job, lists, words.RANDOM, [words.NOTE.random])
     if (end.unsure) return showUnsure(job, lists, end.unsure)
-    const told = new Set(rows.map(answer).filter(a => a !== null && job.sent.includes(digest(a))))
-    return show(job, told.size ? told : plain ? null : auto(rows), told.size > 0)
+    const { bad, said } = first(job)
+    return show(job, bad, said)
   }
   if (end.end === 'typo') { say.textContent = words.typo(end.msg); body.replaceChildren(); return }
-  say.textContent = (again ? words.unsure : words.partial)(end.end, end.why, done, rows.length)
-  if (end.why === 'noBox' && !again) { body.replaceChildren(); return }
+  say.textContent = (end.again ? words.unsure : words.partial)(end.end, end.why, end.done, rows.length)
+  if (end.why === 'noBox' && !end.again) { body.replaceChildren(); return }
   resume = job
   arrange(body, lists)
   return words.BUTTON.rest
