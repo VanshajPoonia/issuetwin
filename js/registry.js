@@ -1,6 +1,7 @@
 // Release numbers and dates from npm. Everything else in the answer is dropped.
 import { goodName } from './imports.js'
 import { stable, parse, compare } from './versions.js'
+import { home } from './file.js'
 
 const LIMIT = 60e6
 const fail = code => Object.assign(Error(code), { code })
@@ -22,7 +23,7 @@ function trim(name, meta) {
     .map(v => ({ v, date: time[v] ?? null, deprecated: Boolean(versions[v]?.deprecated), gone: !Object.hasOwn(versions, v) }))
   const finished = rows.filter(r => stable(r.v))
   if (!finished.some(r => !r.gone)) throw fail('noStable')
-  return { name, latest: meta['dist-tags']?.latest ?? null, left: rows.filter(r => !stable(r.v)), rows: finished }
+  return { name, repo: home(meta), latest: meta['dist-tags']?.latest ?? null, left: rows.filter(r => !stable(r.v)), rows: finished }
 }
 
 export async function load(name, { signal } = {}) {
