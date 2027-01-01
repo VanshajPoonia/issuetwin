@@ -22,6 +22,60 @@ npm start
 
 Then open http://127.0.0.1:8940/. There is nothing to install and nothing to build.
 
+## In your tools
+
+The same engine and the same closed box, in the Chrome that is already on your computer. No release is ever installed or run in Node.
+
+It is not on npm. It needs Node 20 or newer and Chrome.
+
+```
+git clone https://github.com/VanshajPoonia/issuetwin
+cd issuetwin
+node bin/issuetwin.mjs lodash bug.js
+```
+
+`bug.js` holds the code you would paste on the page. Use `-` to read it from stdin.
+
+```
+node bin/issuetwin.mjs lodash bug.js --releases all
+node bin/issuetwin.mjs lodash bug.js --from 4.16.6
+cat bug.js | node bin/issuetwin.mjs lodash - --json
+```
+
+Without `--releases` it runs the newest major. `--from` runs every release from that one up to the newest. It prints the headline, one line for each answer and the link to the page. `--json` prints one object. [llms.txt](llms.txt) shows its fields.
+
+| Exit | What it means |
+| --- | --- |
+| 0 | No bug in the newest release you asked for, or the same answer everywhere |
+| 1 | The bug is alive, or the answer changed |
+| 2 | Wrong input, or code that gives nothing to compare |
+| 3 | We can't tell. No Chrome, no connection, ten minutes passed or a release that matters could not run |
+
+Code that gives true or false names the bug itself and false is the bug. Code which is false in every release counts as the same answer and ends with 0. The page asks you about it but the command can't.
+
+Set `CHROME_PATH` to use another browser. Edge and Brave are looked for too.
+
+### On GitHub
+
+A maintainer can run the code of an issue by adding a label. The Action reads the first fenced code that imports the package, else the longest one. Comments under the issue are not read. It writes one comment and changes that comment on the next run. **Read the code before you add the label.**
+
+```yaml
+on: { issues: { types: [labeled] } }
+permissions: { issues: write }
+concurrency: issuetwin-${{ github.event.issue.number }}
+jobs:
+  issuetwin:
+    if: github.event.label.name == 'issuetwin'
+    runs-on: ubuntu-latest
+    steps: [{ uses: VanshajPoonia/issuetwin@FULL_COMMIT_ID, with: { package: lodash } }]
+```
+
+Put a full commit id in place of `FULL_COMMIT_ID`. `releases` can be `all` or one major.
+
+### What is tried
+
+The command ran on a Mac with Node 26 and Chrome. The tests also pass on Node 24. The Action ran against a fake GitHub on that Mac. It has not run on GitHub. Linux, Windows, Edge, Brave and Node 20 are not tried.
+
 ## The closed box
 
 Your code runs in a sandboxed frame with no origin. Each release gets a fresh worker. The code has no storage and no cookies. It cannot reach the host of this page. It can still ask jsDelivr for packages.
@@ -55,13 +109,13 @@ Run it again before every publish. If an old release changed its answer the comm
 
 `npm test` needs no network.
 
-`npm run browser` needs Chrome and Playwright. It never opens a window. Run `npm install --no-save @playwright/test` first, or set `PLAYWRIGHT_FROM` to a `package.json` that can load it. Stop `npm start` before, because both use port 8940. The parts are `box`, `replies`, `paste`, `proof`, `cases`, `share`, `project`, `uses`, `first`, `sample`, `issue`, `ui` and `live`. Name some to run only those:
+`npm run browser` needs Chrome and Playwright. It never opens a window. Run `npm install --no-save @playwright/test` first, or set `PLAYWRIGHT_FROM` to a `package.json` that can load it. Stop `npm start` before, because both use port 8940. The parts are `box`, `replies`, `paste`, `proof`, `cases`, `share`, `project`, `uses`, `first`, `sample`, `issue`, `ui`, `live` and `command`. Name some to run only those:
 
 ```
 npm run browser -- box cases
 ```
 
-Only the `live` and `ui` parts talk to npm and jsDelivr.
+Only the `live`, `ui` and `command` parts talk to npm and jsDelivr.
 
 ## Before publishing
 

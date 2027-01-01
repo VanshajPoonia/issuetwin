@@ -45,6 +45,8 @@ test('exit 1 when the bug is alive or the answer changed, 0 when not', () => {
     [['true', 'false', 'false'], 1, 'Born in 1.0.1. Still alive.'],
     [['true', 'false', 'true'], 0, 'Born in 1.0.1. Gone in 1.0.2.'],
     [['true', 'true'], 0, 'Healthy in every 1.x release.'],
+    // No release says true, so nobody said that false is the bug.
+    [['false', 'false'], 0, 'Same answer in every release that could run.'],
     [['1', '2'], 1, 'The answer changed once.'],
     [['1', '1'], 0, 'Same answer in every release that could run.'],
     [[null, '1', '1'], 0, 'Same answer in every release that could run.']

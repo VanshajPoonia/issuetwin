@@ -188,18 +188,21 @@ pre { font: 14px/1.5 var(--mono); background: var(--code); padding: 12px 14px; w
   .go { width: 100% }
 }
 
-/* Stage 2: use it from GitHub, a short part under the sheet. */
-.github { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 32px; font-size: 15px; overflow-wrap: anywhere }
-.github h2 { font-size: 17px; font-weight: 600; color: var(--glass) }
+/* Use it from GitHub and in your tools, two short parts under the sheet. */
+.github, .tools { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 32px; font-size: 15px; overflow-wrap: anywhere }
+:is(.github, .tools) h2 { font-size: 17px; font-weight: 600; color: var(--glass) }
+.tools pre { align-self: stretch }
+.tools a { display: inline-flex; align-items: center; min-height: 44px }
 .github code { font: 14px var(--mono) }
 .drag a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin-left: 6px; font-weight: 700; cursor: grab }
 .drag .help:empty { display: none }
 .github button { font-size: 15px }
 @media (pointer: coarse) { .drag { display: none } }
 @media (min-width: 1000px) {
-  #life { grid-template-rows: repeat(6, auto) 1fr }
+  #life { grid-template-rows: repeat(7, auto) 1fr }
   .github { grid-area: 7 / 1; align-self: start }
-  #life .shelf { grid-area: 4 / 2 / span 4 }
+  .tools { grid-area: 8 / 1; align-self: start }
+  #life .shelf { grid-area: 4 / 2 / span 5 }
 }
 
 /* My project: one row for each package. */
