@@ -226,6 +226,15 @@ test('the summary claims only what ran', () => {
   assert.deepEqual(many(['wait', 'wait']), { headline: '0 of 2 checked.', facts: [] })
 })
 
+test('what your own code uses', () => {
+  const said = extra => words.usedSaid({ pkg: 'zod', hits: [], whole: false, imported: true, ...extra })
+  assert.equal(said({ hits: ['ZodEffects', 'late'] }), 'Your code uses 2 of them: ZodEffects, late.')
+  assert.equal(said({ hits: ['late'], whole: true }), 'Your code uses 1 of them: late. It also takes all of zod at once, so there can be more.')
+  assert.equal(said({ whole: true }), "Your code takes all of zod at once, so we can't see which names it uses.")
+  assert.equal(said({}), 'Your import lines name none of them.')
+  assert.equal(said({ imported: false }), '')
+})
+
 test('a release still waiting allows no claim about every release', () => {
   assert.equal(say('ooww').headline, 'Stopped after 2 of 4 releases. What you see is only that part.')
   assert.deepEqual(say('ooww').facts, [])

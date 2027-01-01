@@ -127,6 +127,12 @@
       <div class="results">
         <p class="say" role="status" id="projectSay"></p>
         <div class="results" id="projectBody"></div>
+        <div class="field" id="projectUse" hidden>
+          <label for="projectCode">Which of them do you use?</label>
+          <textarea id="projectCode" class="paste" autocapitalize="off" spellcheck="false" aria-describedby="projectCodeHelp"></textarea>
+          <span class="help" id="projectCodeHelp">Paste a file of your code. We read only its import lines, so a name you use as z.late is not seen.</span>
+          <span class="help" id="projectNoImport" role="status"></span>
+        </div>
         <ol class="cards packages" id="projectRows"></ol>
         <div class="results" id="projectDeep"></div>
         <p class="key" id="projectClose" hidden></p>

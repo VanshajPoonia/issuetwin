@@ -417,7 +417,8 @@ export const PACKAGES = {
   from: 'Where a row says from, we took the oldest release your range allows. A lockfile shows the one you have.',
   main: 'We compare what each package itself gives out. A name can have moved to a part of the package.',
   close: 'A name that stays can still behave in another way. Only running your own code shows that.',
-  deep: 'Known bugs in the rest of your file'
+  deep: 'Known bugs in the rest of your file',
+  noImport: 'We found no import of these packages in your code.'
 }
 
 const NPM = {
@@ -463,4 +464,11 @@ export function packagesSaid(rows) {
   }
   const lead = `${gone} of ${plural(total, 'package')} ${gone === 1 || total === 1 ? 'loses' : 'lose'} names.`
   return { headline: [lead, ...rest].join(' '), facts: [] }
+}
+
+// hits: gone names your import lines ask for. whole: your code takes the package all at once.
+export function usedSaid({ pkg, hits, whole, imported }) {
+  if (hits.length) return `Your code uses ${hits.length} of them: ${hits.join(', ')}.${whole ? ` It also takes all of ${pkg} at once, so there can be more.` : ''}`
+  if (whole) return `Your code takes all of ${pkg} at once, so we can't see which names it uses.`
+  return imported ? 'Your import lines name none of them.' : ''
 }

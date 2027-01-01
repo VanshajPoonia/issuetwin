@@ -3,7 +3,7 @@ import { read, direct } from './lock.js'
 import { check } from './known.js'
 import { load } from './registry.js'
 import { compare, inRange, newest, parse } from './versions.js'
-import { names, compareNames } from './names.js'
+import { names, compareNames, usedNames } from './names.js'
 import * as words from './words.js'
 import { el, arrange, reveal, mainButton } from './ui.js'
 import { fill } from './life.js'
@@ -15,9 +15,10 @@ const { PACKAGES } = words
 const $ = id => document.getElementById(id)
 const section = $('project'), form = $('projectForm'), text = $('projectText'), manifest = $('projectManifest'), file = $('projectFile')
 const say = $('projectSay'), body = $('projectBody'), list = $('projectRows'), deep = $('projectDeep'), close = $('projectClose'), need = $('projectNeed'), asking = $('projectAsk')
+const use = $('projectUse'), code = $('projectCode'), noImport = $('projectNoImport')
 // Names the person took out. They stay out until they are pressed again.
 const leftOut = new Set(), chips = new Map()
-let bugs = null, job = null, target = text
+let bugs = null, job = null, target = text, drawn = []
 
 // Our own file is fetched when the section opens, so a paste makes no request.
 export function shown() {
@@ -81,7 +82,8 @@ function clear() {
   section.toggleAttribute('data-done', false)
   say.textContent = need.textContent = ''
   for (const node of [body, list, deep]) node.replaceChildren()
-  close.hidden = true
+  close.hidden = use.hidden = true
+  drawn = []
 }
 
 function runHere({ entry, version }) {
@@ -105,6 +107,21 @@ function checkLine(row) {
   location.hash = '#see=update'
 }
 
+// Which gone names your import lines ask for. Read from the field as it is now, and sent nowhere.
+function mark() {
+  const used = usedNames(code.value)
+  let imported = false
+  for (const row of drawn.filter(r => r.state === 'gone')) {
+    const found = used.get(row.dep.as), hits = row.gone.filter(name => found?.names.has(name))
+    imported ||= Boolean(found)
+    for (const item of row.node.querySelectorAll('.gone li')) item.className = hits.includes(item.textContent) ? 'hit' : ''
+    row.node.querySelector('.used').textContent = words.usedSaid({ pkg: row.dep.as, hits, whole: found?.whole, imported: Boolean(found) })
+    const more = row.node.querySelector('details')
+    if (more && hits.length) more.open = true
+  }
+  noImport.textContent = code.value.trim() && !imported ? PACKAGES.noImport : ''
+}
+
 // next marks the one row whose button is the next step.
 function paint(row, next = false) {
   const gone = row.gone.map(name => el('li', {}, name))
@@ -113,6 +130,7 @@ function paint(row, next = false) {
   row.node.replaceChildren(...[
     el('p', { className: 'what' }, el('strong', {}, words.rowSaid(row))),
     gone.length > 12 ? el('details', {}, el('summary', {}, PACKAGES.names(gone.length)), listed) : listed,
+    gone.length ? el('p', { className: 'used' }) : null,
     found ? el('div', { className: 'bugs' }, el('p', {}, found), cards(row.hits.filter(h => h.state !== 'healthy'))) : null,
     ran ? el('button', { type: 'button', className: next ? 'go' : 'quiet', onclick: () => checkLine(row) }, PACKAGES.line) : null
   ].filter(Boolean))
@@ -212,6 +230,9 @@ function show(current, why) {
   showDeep(current.hits, rows)
   close.textContent = PACKAGES.close
   close.hidden = false
+  drawn = rows
+  use.hidden = !rows.some(r => r.state === 'gone')
+  mark()
   section.toggleAttribute('data-done', done)
 }
 
@@ -228,7 +249,7 @@ async function run(signal) {
   }
   say.textContent = PACKAGES.running
   body.replaceChildren(bar, count)
-  close.hidden = true
+  close.hidden = use.hidden = true
   for (const row of rows) paint(row)
   arrange(list, rows.map(r => r.node))
   showDeep(current.hits, rows)
@@ -252,6 +273,7 @@ async function run(signal) {
 const button = mainButton(form, $('projectGo'), say, run)
 export const stop = button.stop
 
+code.addEventListener('input', mark)
 form.addEventListener('input', () => {
   forget()
   listNames()
