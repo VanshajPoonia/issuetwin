@@ -1,0 +1,3 @@
+// The bookmark. It runs on the page somebody is reading, so it is kept as text.
+// It takes the selected code, else the address of the issue, and never more than a link holds.
+export const MARK = String.raw`javascript:(()=>{const site='https://issuetwin.pages.dev/',picked=String(getSelection()).trim(),issue=location.hostname==='github.com'&&/^\/([\w-]+)\/([\w.-]+)\/issues\/(\d+)/.exec(location.pathname);let url=picked&&site+'#see=life&'+new URLSearchParams({text:picked});if(!url||url.length>6000)url=issue?site+'#see=life&issue='+issue.slice(1).join('/'):site;open(url,'_blank','noreferrer')})()`

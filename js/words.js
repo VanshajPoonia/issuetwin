@@ -305,6 +305,8 @@ export const ISSUE = {
   back: n => `Copy and open issue ${n}`,
   send: 'Paste it at the bottom of the issue. We send nothing.'
 }
+// "Use it from GitHub", under the sheet.
+export const GITHUB = { drag: 'Drag it up to your bookmarks. Pressing it here does nothing.', see: 'See it run' }
 export const title = (story, rows) => {
   const e = story.events.findLast(e => e.kind !== 'gone')
   return e.kind !== 'first' && e.sure ? `Works in ${rows[e.i - 1].v}, broken since ${rows[e.i].v}` : `Broken in ${rows[e.i].v} and newer`

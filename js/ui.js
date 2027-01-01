@@ -160,8 +160,7 @@ export function after({ share, report, picture, copy = true }) {
     }
   }
 
-  function copies(label, text, className = '') {
-    const button = el('button', { type: 'button', className }, label)
+  function bind(button, label, text) {
     let timer
     button.onclick = async () => {
       if (!await copy(text())) return
@@ -171,6 +170,7 @@ export function after({ share, report, picture, copy = true }) {
     }
     return button
   }
+  const copies = (label, text, className = '') => bind(el('button', { type: 'button', className }, label), label, text)
 
   const run = runOn(navigator.userAgent, Intl.DateTimeFormat().resolvedOptions().timeZone, new Date()), link = LOCAL.includes(location.hostname) ? null : url
   const issue = () => issueText({ ...report, run, link })
@@ -180,7 +180,7 @@ export function after({ share, report, picture, copy = true }) {
     el('a', { href, download: `issuetwin-${share.pkg.replace(/^@/, '').replace('/', '_')}.png` }).click()
     setTimeout(() => URL.revokeObjectURL(href), 10000)
   }
-  return { copies, copy, comment: issue, run, link, node: el('div', { className: 'results' },
+  return { copies, bind, copy, comment: issue, hash, run, link, node: el('div', { className: 'results' },
     el('div', { className: 'after' }, copy ? copies(AFTER.issue, issue) : null, url ? copies(AFTER.link, () => url) : null, copy ? download : null),
     fallback) }
 }

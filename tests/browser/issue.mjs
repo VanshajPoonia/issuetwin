@@ -260,4 +260,56 @@ export default async function ({ browser, check }) {
     assert.deepEqual([...await value(page, '#lifeCode'), await text(page, '#lifeGo'), asked, outside()], [LINK, 'Read issue 91', [], []])
     await context.close()
   })
+
+  await check('the bookmark link only says to drag it and a finger does not see it', async () => {
+    const { context, page, errors } = await setup()
+    assert.equal(await page.locator('#mark').count(), 1)
+    await page.click('#mark')
+    assert.deepEqual([await text(page, '#markSay'), page.url(), errors], ['Drag it up to your bookmarks. Pressing it here does nothing.', HOME, []])
+    await context.close()
+    const phone = await setup({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    assert.deepEqual([await phone.page.locator('#mark').count(), await phone.page.locator('#mark').isVisible()], [1, false])
+    await phone.context.close()
+  })
+
+  await check('the bookmark takes the selected code to the page', async () => {
+    const { context, page } = await setup()
+    assert.equal(await page.locator('#mark').count(), 1)
+    const href = await page.locator('#mark').getAttribute('href')
+    assert.ok(href.startsWith('javascript:'), href)
+    const opened = async code => {
+      await page.evaluate(code => {
+        window.open = (...args) => { window.opened = args }
+        const pre = document.body.appendChild(Object.assign(document.createElement('pre'), { textContent: code }))
+        getSelection().selectAllChildren(pre)
+      }, code)
+      await page.evaluate(decodeURIComponent(href.slice('javascript:'.length)))
+      return page.evaluate(() => window.opened)
+    }
+    const [url, target, features] = await opened(CODE)
+    assert.deepEqual([url.startsWith('https://issuetwin.pages.dev/#see=life&text='), target, features], [true, '_blank', 'noreferrer'])
+    const other = await open(context, new URL(url).hash)
+    assert.deepEqual(await value(other.page, '#lifeCode', '#lifePkg'), [CODE, 'zod'])
+    assert.equal((await opened('x'.repeat(6000)))[0], 'https://issuetwin.pages.dev/')
+    await context.close()
+  })
+
+  await check('the README button comes after a result and links the run', async () => {
+    const { context, page } = await setup()
+    const button = page.getByRole('button', { name: 'Copy a button for a README or an issue' })
+    assert.equal(await page.locator('#readme').count(), 1)
+    assert.equal(await button.isVisible(), false)
+    await paste(page, CODE)
+    await press(page)
+    await button.click()
+    const copied = await page.evaluate(() => window.copied)
+    const found = /^\[<img src="https:\/\/issuetwin\.pages\.dev\/img\/run\.png" width="(\d+)" height="(\d+)" alt="See it run">\]\((https:\/\/issuetwin\.pages\.dev\/#see=life&way=changes&pkg=zod&[^)\s]+)\)$/.exec(copied)
+    assert.ok(found, copied)
+    const size = await page.evaluate(async () => { const img = new Image(); img.src = 'img/run.png'; await img.decode(); return [img.naturalWidth, img.naturalHeight] })
+    assert.deepEqual(size, [found[1] * 2, found[2] * 2], 'twice the size it is shown at')
+    await page.focus('#lifeCode')
+    await page.keyboard.type(' ')
+    assert.equal(await button.isVisible(), false, 'gone with the result')
+    await context.close()
+  })
 }

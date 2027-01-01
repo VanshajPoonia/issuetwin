@@ -98,10 +98,10 @@ export default async function ({ browser, check }) {
         await settled(page, part.button)
         const ratio = await look('after')
         if (size === 'phone') {
-          // The button is drawn under the results, so Tab reaches it after them. In part 1 it stands above them, so the footer comes next.
+          // The button is drawn under the results, so Tab reaches it after them. In part 1 it stands above them, so the GitHub part comes next.
           await page.locator(`#${name} .results button`).last().focus()
           await page.keyboard.press('Tab')
-          assert.equal(await page.evaluate(() => document.activeElement.className), name === 'life' ? '' : 'main', `${name}: Tab order does not follow the screen`)
+          assert.equal(await page.evaluate(() => document.activeElement.id === 'readme' ? 'readme' : document.activeElement.className), name === 'life' ? 'readme' : 'main', `${name}: Tab order does not follow the screen`)
         }
         notes.push(`${name} "${await text(page, `#${name}Say`)}" lowest contrast ${ratio.toFixed(1)}`)
       }

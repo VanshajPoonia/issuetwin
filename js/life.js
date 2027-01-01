@@ -1,7 +1,7 @@
 // Part 1: a piece of code on every release of one package.
 import { load, majors } from './registry.js'
 import { prepare } from './imports.js'
-import { openIssue, reads, current, restore, drop, startLine, picked, watch } from './from.js'
+import { openIssue, reads, current, restore, drop, startLine, picked, watch, setUp, offerButton } from './from.js'
 import { parse } from './versions.js'
 import { answer, doubtful, life } from './story.js'
 import { auto, mark, next } from './verdict.js'
@@ -45,6 +45,7 @@ function empty() {
   section.toggleAttribute('data-done', false)
   say.textContent = need.textContent = ''
   body.replaceChildren()
+  offerButton(null)
 }
 
 export function fromLink({ issue, text, codes, ...state }) {
@@ -198,6 +199,7 @@ function show(job, bad, said) {
   const issue = lives && rows.some(r => r.state !== 'none') ? job.from : null
   const act = fix ? fix.node : nextStep(step, { job, marked, report, tools, issue, story: lives ? life(marked.at(-1).rows) : null, run: major => reuse(job, { major, bug }) })
   section.toggleAttribute('data-done', true)
+  offerButton(tools)
   const key = fix ? null : lives ? KEYS.life : told.letters.some(Boolean) ? KEYS.changes : null
   for (const k of Object.values(KEYS)) k.hidden = k !== key
   arrange(body, [...found.facts.map(f => el('p', {}, f)), fix ? null : act, fix?.node, notes(found.notes), lives ? null : answers, ...shelves, key, reasons(rows), lives ? answers : null, fix ? null : tools.node])
@@ -298,6 +300,7 @@ form.addEventListener('input', e => {
   if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') understand()
 })
 watch(code, releases)
+setUp({ mark: $('mark'), said: $('markSay'), button: $('readme') })
 // Typed code names its package once the field is left, not at every letter.
 code.addEventListener('change', () => {
   const { pieces } = readPaste(code.value)

@@ -12,7 +12,7 @@ Corners are 2 px. Only jars are round, and only at the bottom. The sheet is the 
 Onest for everything a person reads: 52 px titles, 36 px results, 17 px text. The system mono is for code and version numbers only.
 
 ## Layout
-From 1000 px the sheet is 460 px wide on the left and the shelf fills the right. Below that the shelf comes after the sheet. Up to 720 px the main button sticks to the bottom until there is a result. Then the next step is the one orange button.
+From 1000 px the sheet is 460 px wide on the left and the shelf fills the right. Below that the shelf comes after the sheet. Up to 720 px the main button sticks to the bottom until there is a result. Then the next step is the one orange button. "Use it from GitHub" is a short quiet part under the sheet. Below 1000 px it comes after the shelf.
 
 Before the first run the shelf shows a real example from our checked file, marked as an example. It leaves as soon as there is a result.
 

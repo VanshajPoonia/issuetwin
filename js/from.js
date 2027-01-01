@@ -1,9 +1,12 @@
-// The screen side of starting from an issue. js/issue.js asks, this fills the form.
+// The screen side of GitHub: an issue read into the form and the part under the sheet.
 import { load } from './registry.js'
 import { readIssue, packageOf, lineOn } from './issue.js'
 import { fenced, best, readPaste } from './paste.js'
-import { ISSUE, ERROR } from './words.js'
+import { MARK } from './mark.js'
+import { ISSUE, ERROR, GITHUB } from './words.js'
 import { el } from './ui.js'
+
+const SITE = 'https://issuetwin.pages.dev/'
 
 // The issue the code in the field came from. pending means its day still picks the releases.
 let from = null
@@ -44,6 +47,22 @@ export function watch(area, releases) {
 export function reads(text) {
   const { issue } = readPaste(text)
   return issue && ISSUE.button(issue.number)
+}
+
+let readme, asked
+
+// The bookmark is for dragging. The button for a README waits for a result.
+export function setUp({ mark, said, button }) {
+  mark.href = MARK
+  mark.addEventListener('click', e => { e.preventDefault(); said.textContent = GITHUB.drag })
+  readme = button
+  asked = button.textContent
+}
+
+// hash is the link of the result, or null when there is none to give.
+export function offerButton(tools) {
+  readme.hidden = !tools?.hash
+  if (tools?.hash) tools.bind(readme, asked, () => `[<img src="${SITE}img/run.png" width="232" height="40" alt="${GITHUB.see}">](${SITE}${tools.hash})`)
 }
 
 // Reads the issue and fills the form. Running it is a second press, because it is a stranger's code.
