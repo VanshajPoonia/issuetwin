@@ -232,4 +232,32 @@ export default async function ({ browser, check }) {
     assert.equal(await back(page).count(), 1)
     await context.close()
   })
+
+  const SHARED = 'Somebody sent you this code. Read it first. It runs only when you press the button.'
+
+  await check('a link with an issue or a text asks nothing before the press', async () => {
+    for (const [hash, code, button] of [
+      ['#see=life&issue=colinhacks/zod/91', LINK, 'Read issue 91'],
+      [`#see=life&text=${encodeURIComponent(fenced(CODE))}`, CODE, 'Run it'],
+      [`#see=life&text=${encodeURIComponent(CODE)}`, CODE, 'Run it']
+    ]) {
+      const { context, page, asked, outside } = await setup({ hash })
+      await page.waitForTimeout(600)
+      assert.deepEqual([outside(), asked], [[], []], hash)
+      assert.deepEqual([await text(page, '#life .banner'), ...await value(page, '#lifeCode'), await text(page, '#lifeGo')], [SHARED, code, button])
+      await press(page)
+      if (button === 'Run it') assert.equal(await text(page, '#lifeSay'), 'Healthy in every 3.x release.')
+      else assert.deepEqual([asked.length, ...await value(page, '#lifeCode')], [1, CODE])
+      await context.close()
+    }
+  })
+
+  await check('a changed address opens the link and reads nothing by itself', async () => {
+    const { context, page, asked, outside } = await setup()
+    await page.goto(`${HOME}colinhacks/zod/issues/91`)
+    await page.waitForTimeout(500)
+    assert.equal(new URL(page.url()).hash, '#see=life&issue=colinhacks/zod/91')
+    assert.deepEqual([...await value(page, '#lifeCode'), await text(page, '#lifeGo'), asked, outside()], [LINK, 'Read issue 91', [], []])
+    await context.close()
+  })
 }

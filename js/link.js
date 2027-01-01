@@ -1,5 +1,6 @@
 // The share link. Everything sits after # so no server ever sees it.
 import { goodName } from './imports.js'
+import { issueAt } from './paste.js'
 import { parse } from './versions.js'
 
 const LIMIT = 6000
@@ -24,10 +25,20 @@ export function write({ see, way, pkg, major, from, to, want, codes, bug = [] })
   return hash.length > LIMIT ? null : hash
 }
 
+// A changed address or the bookmark brings an issue or a text, never a ready form.
+function brought(query, hash) {
+  const see = query.get('see'), issue = query.get('issue'), text = query.get('text')
+  if (see !== 'life' || hash.length > LIMIT || query.has('pkg') || query.has('code') || (issue !== null && text !== null)) return null
+  if (text !== null) return text.trim() ? { see, text } : null
+  const [owner, repo, number, ...more] = issue.split('/'), at = !more.length && issueAt(owner, repo, number)
+  return at ? { see, issue: at } : null
+}
+
 export function readLink(hash) {
-  const query = new URLSearchParams(hash.replace(/^#/, ''))
-  if (!query.has('pkg') && !query.has('code')) return null
+  const query = new URLSearchParams(hash.replace(/^#/, '')), outside = query.has('issue') || query.has('text')
+  if (!query.has('pkg') && !query.has('code') && !outside) return null
   if ([...query.values()].some(hidden)) return { problem: 'hidden' }
+  if (outside) return brought(query, hash) ?? { problem: 'bad' }
   const see = query.get('see'), pkg = query.get('pkg') ?? '', codes = query.getAll('code')
   const bad = { problem: 'bad' }
   if (!goodName(pkg) || !codes.length || codes.some(c => !c.trim())) return bad

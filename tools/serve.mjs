@@ -18,10 +18,22 @@ async function headersFor(path) {
   return found
 }
 
+// The same redirects the real host reads. :name stands for one part of the path.
+async function redirectFor(path) {
+  for (const line of (await readFile(join(ROOT, '_redirects'), 'utf8')).split('\n')) {
+    const [from, to, status] = line.trim().split(/\s+/)
+    if (!status) continue
+    const found = new RegExp(`^${from.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`).exec(path)
+    if (found) return { status: Number(status), location: to.replace(/:(\w+)/g, (all, name) => found.groups?.[name] ?? all) }
+  }
+}
+
 export function serve(port = 8940) {
   const server = createServer(async (req, res) => {
     try {
-      const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname)
+      const asked = new URL(req.url, 'http://127.0.0.1').pathname, moved = await redirectFor(asked)
+      if (moved) return res.writeHead(moved.status, { location: moved.location }).end()
+      const path = decodeURIComponent(asked)
       const file = resolve(join(ROOT, path === '/' ? 'index.html' : path))
       if (!file.startsWith(resolve(ROOT) + sep) || file.slice(resolve(ROOT).length).includes(`${sep}.`)) throw Error('outside')
       const body = await readFile(file)

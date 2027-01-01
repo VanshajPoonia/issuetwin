@@ -1,0 +1,1 @@
+/:owner/:repo/issues/:number /#see=life&issue=:owner/:repo/:number 302

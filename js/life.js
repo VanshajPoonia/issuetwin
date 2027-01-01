@@ -47,7 +47,14 @@ function empty() {
   body.replaceChildren()
 }
 
-export const fromLink = ({ codes, ...state }) => fill({ ...state, code: codes[0] })
+export function fromLink({ issue, text, codes, ...state }) {
+  if (issue) return fill({ pkg: '', code: `https://github.com/${issue.owner}/${issue.repo}/issues/${issue.number}` })
+  if (text === undefined) return fill({ ...state, code: codes[0] })
+  // npm is not asked before the press, so the name is set here and not by name().
+  const pieces = readPaste(text).pieces ?? [{ code: text, pkgs: [] }], at = best(pieces, null)
+  fill({ pkg: pieces[at].pkgs[0] ?? '', code: pieces[at].code })
+  if (pieces[at].code !== text.trim()) take(pieces, at, i => words.PASTE.took(i + 1, pieces.length))
+}
 
 export function fill({ pkg: name, major = 'newest', code: source, want: should = 'true', bug = [] }) {
   forget()
