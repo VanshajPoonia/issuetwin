@@ -213,7 +213,7 @@ pre { font: 14px/1.5 var(--mono); background: var(--code); padding: 12px 14px; w
 .asking button:hover { background: var(--glass) }
 .what { font-size: 18px; overflow-wrap: anywhere }
 .used:empty { display: none }
-.packages button { margin-top: 8px }
+.packages > li > button { margin-top: 8px }
 .gone { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
 .gone li { padding: 2px 8px; background: var(--code); font: 14px/1.5 var(--mono); overflow-wrap: anywhere }
 .bugs > p { margin-top: 10px; font-weight: 700 }
