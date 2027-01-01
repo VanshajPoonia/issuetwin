@@ -141,8 +141,12 @@ export default async function ({ browser, check }) {
     const { context, page, net } = await setup()
     await paste(page, LINK)
     await page.click('#lifeGo')
-    await page.waitForFunction(() => document.querySelector('#lifeGo').textContent === 'Run it')
-    await page.click('#lifeGo')
+    // Pressed inside the page, because a press from outside can come too late on a busy computer.
+    await page.waitForFunction(() => {
+      const button = document.querySelector('#lifeGo'), read = button.textContent === 'Run it'
+      if (read) button.click()
+      return read
+    })
     await page.waitForTimeout(600)
     assert.deepEqual([net.releases(), await text(page, '#lifeSay')], [[], ''])
     await press(page)
@@ -324,7 +328,7 @@ export default async function ({ browser, check }) {
     assert.equal(download.suggestedFilename(), 'issuetwin-zod.test.mjs')
     const file = readFileSync(await download.path(), 'utf8')
     assert.match(file, /^\/\/ [^\n]*1\.0\.2[^\n]*1\.0\.3[^\n]*\nimport test from 'node:test'\nimport assert from 'node:assert\/strict'\nimport \{ check \} from 'zod'\n/)
-    assert.match(file, /\n {2}const n = 1\n {2}assert\.equal\(check\(n\) === true, true\)\n\}\)\n$/)
+    assert.match(file, /\n {2}const n = 1\n {2}assert\.equal\(await \(check\(n\) === true\), true\)\n\}\)\n$/)
     assert.match(await text(page, '#lifeBody'), /For node:test\. We did not run it in Node\./)
     await paste(page, "import { check } from 'zod'\ncheck()\n'x'")
     await press(page)
