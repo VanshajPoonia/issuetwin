@@ -3,11 +3,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fakeChrome } from './fake-chrome.mjs'
+import { fakeChrome, scratch } from './fake-chrome.mjs'
 
 const ACTION = fileURLToPath(new URL('../bin/action.mjs', import.meta.url))
 const BOT = { login: 'github-actions[bot]' }
@@ -34,7 +33,7 @@ async function github(comments = [], status = 200) {
 }
 
 async function action({ body = ISSUE, reply = DONE, comments, status, env = {} } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'action-')), event = join(dir, 'event.json')
+  const dir = scratch(), event = join(dir, 'event.json')
   writeFileSync(event, JSON.stringify({ action: 'labeled', issue: { number: 7, title: 'x', body } }))
   const fake = fakeChrome({ reply }), hub = await github(comments, status)
   const child = spawn(process.execPath, [ACTION], { env: {

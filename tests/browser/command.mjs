@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { mkdtempSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, readlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fake, meta, open } from './fake.mjs'
+import { scratch } from '../fake-chrome.mjs'
 
 const COMMAND = fileURLToPath(new URL('../../bin/issuetwin.mjs', import.meta.url))
 const ACTION = fileURLToPath(new URL('../../bin/action.mjs', import.meta.url))
@@ -14,7 +14,7 @@ const PICK = "JSON.stringify(m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b'))"
 
 // Its own temp folder, so the Chrome profile of this one run can be seen.
 function start(args, code, options = {}) {
-  const temp = mkdtempSync(join(tmpdir(), 'command-'))
+  const temp = scratch()
   const child = spawn(process.execPath, [COMMAND, ...args], { env: { ...process.env, TMPDIR: temp }, ...options })
   let out = '', err = ''
   child.stdout.on('data', d => out += d)
@@ -107,7 +107,7 @@ export default async function ({ browser, check }) {
   })
 
   await check('the Action on a fake GitHub: one comment from the real run', async () => {
-    const event = join(mkdtempSync(join(tmpdir(), 'action-')), 'event.json'), written = []
+    const event = join(scratch(), 'event.json'), written = []
     writeFileSync(event, JSON.stringify({ issue: { number: 7, body: `pick is wrong\n\n\`\`\`js\n${PICK}\n\`\`\`\n` } }))
     const hub = createServer((req, res) => {
       let body = ''

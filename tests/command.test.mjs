@@ -2,11 +2,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fakeChrome } from './fake-chrome.mjs'
+import { fakeChrome, scratch } from './fake-chrome.mjs'
 import { check } from '../tools/run.mjs'
 
 const COMMAND = fileURLToPath(new URL('../bin/issuetwin.mjs', import.meta.url))
@@ -16,7 +15,6 @@ const DONE = {
   answers: [{ from: '1.0.0', to: '1.0.1', count: 2, bug: false, output: 'true' }, { from: '1.0.2', to: '1.0.3', count: 2, bug: true, output: 'false' }],
   couldNotRun: [], next: { kind: 'file' }, link: 'https://issuetwin.pages.dev/#x'
 }
-const scratch = () => mkdtempSync(join(tmpdir(), 'command-'))
 const seen = fake => JSON.parse(readFileSync(fake.log, 'utf8'))
 const alive = pid => { try { return process.kill(pid, 0) } catch { return false } }
 const until = async found => {
