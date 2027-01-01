@@ -42,7 +42,7 @@ node bin/issuetwin.mjs lodash bug.js --from 4.16.6
 cat bug.js | node bin/issuetwin.mjs lodash - --json
 ```
 
-Without `--releases` it runs the newest major. `--from` runs every release from that one up to the newest. It prints the headline, one line for each answer and the link to the page. `--json` prints one object. [llms.txt](llms.txt) shows its fields.
+Without `--releases` it runs the newest major. `--from` runs every release from that one up to the newest. The link opens the whole major, so the page can tell a longer story. It prints the headline, one line for each answer and the link to the page. `--json` prints one object. Wrong arguments or a file we can't read give only a line on stderr. [llms.txt](llms.txt) shows its fields.
 
 | Exit | What it means |
 | --- | --- |
@@ -57,7 +57,7 @@ Set `CHROME_PATH` to use another browser. Edge and Brave are looked for too.
 
 ### On GitHub
 
-A maintainer can run the code of an issue by adding a label. The Action reads the first fenced code that imports the package, else the longest one. Comments under the issue are not read. It writes one comment and changes that comment on the next run. **Read the code before you add the label.**
+A maintainer can run the code of an issue by adding a label. The Action reads the first fenced code that imports the package, else the longest one. Comments under the issue are not read. It writes one comment and changes that comment on the next run. **Read the code before you add the label.** Code inside a hidden comment of the issue is not taken. Other tricks to hide text may exist, so look at the issue as its author would edit it. The comment shows the code that ran, and it ran in the closed box.
 
 ```yaml
 on: { issues: { types: [labeled] } }

@@ -36,4 +36,5 @@ One object. The fields keep their names. This is a run on lodash 4 with the link
      "answers":[{"from":"4.0.0","to":"4.16.6","count":34,"bug":false,"output":"true"},{"from":"4.17.0","to":"4.17.1","count":2,"bug":true,"output":"false"},{"from":"4.17.2","to":"4.18.1","count":20,"bug":false,"output":"true"}],
      "couldNotRun":[],"next":{"kind":"update","to":"4.18.1"},"link":"https://issuetwin.pages.dev/#..."}
 
-Each entry of `couldNotRun` has `release` and `why`. `end` is `done` when there is an answer. With `paused`, `unsure`, `input`, `chrome`, `timeout`, `stopped`, `down` or `error` nothing is claimed about the bug. The headline says why.
+Each entry of `couldNotRun` has `release` and `why`. `end` is `done` when there is an answer. With `paused`, `unsure`, `input`, `chrome`, `timeout`, `stopped`, `down` or `error` nothing is claimed about the bug. The headline says why. Wrong arguments or a file we can't read give only a line on stderr.
+`bug` is about the newest major that ran. It is null when that one is clean or when nobody said which answer is the bug. `answers` marks it in the older ones.

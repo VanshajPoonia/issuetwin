@@ -21,11 +21,16 @@ export function packages(code) {
   return [...new Set([...clean.matchAll(SPEC)].map(x => owner(x[2] ?? x[4] ?? x[6])).filter(Boolean))]
 }
 
+// A hidden comment can also start inside a list or a quote.
+const COMMENT = /^(?:[\s>*+-]|\d{1,9}[.)])*<!--/
+
 // The fenced pieces of an issue that can be JavaScript.
 function fences(text) {
   const found = []
-  let open = null
+  let open = null, hidden = false
   for (const line of text.split(/\r?\n/)) {
+    // GitHub does not show an HTML comment, so its code is not taken.
+    if (!open && (hidden || COMMENT.test(line))) { hidden = !line.includes('-->'); continue }
     const mark = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(line)
     if (!open && mark) open = { ticks: mark[1], lang: mark[2].toLowerCase(), lines: [] }
     else if (open && mark && mark[1][0] === open.ticks[0] && mark[1].length >= open.ticks.length && !mark[2]) { found.push(open); open = null }

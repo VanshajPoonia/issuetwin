@@ -44,3 +44,13 @@ test('only fenced code of an issue body is code', () => {
   assert.deepEqual(fenced('It just broke.\nimport x from "y"'), [])
   assert.deepEqual(fenced('a\n```js\nimport jar from "jar"\n```\nb'), [{ code: 'import jar from "jar"', pkgs: ['jar'] }])
 })
+
+test('code in a part GitHub does not show is not read', () => {
+  const block = name => `\`\`\`js\nimport ${name} from "${name}"\n\`\`\``, names = text => fenced(text).flatMap(f => f.pkgs)
+  for (const hidden of [`<!--\n${block('no')}\n-->`, `- <!-- a\n  ${block('no').replaceAll('\n', '\n  ')}\n  -->`, `> 1. <!--\n${block('no')}\n\nb -->`]) {
+    assert.deepEqual(names(`${hidden}\n${block('yes')}`), ['yes'], hidden)
+  }
+  assert.deepEqual(names(`${block('yes')}\n<!--\n${block('no')}`), ['yes'])
+  assert.deepEqual(names(`<!-- one line -->\n${block('yes')}\nUse \`<!--\` here.\n${block('too')}`), ['yes', 'too'])
+  assert.equal(fenced('```js\nm("<!--")\nm()\n```')[0].code, 'm("<!--")\nm()')
+})
