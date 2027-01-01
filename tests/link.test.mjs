@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { write, readLink } from '../js/link.js'
+import { write, readLink, digest } from '../js/link.js'
 
 const life = { see: 'life', way: 'true', pkg: '@scope/name', major: '4', want: 'throws', codes: ["m('a+b & c#d=%20') === 1\n// 👨‍👩‍👧 ❤️ 🏳️‍🌈"] }
 const update = { see: 'update', pkg: 'lodash', from: '4.16.6', to: '', codes: ['a', 'b'] }
@@ -34,4 +34,15 @@ test('hidden and direction changing characters are refused', () => {
 test('broken links', () => {
   const bad = ['#pkg=ms', '#see=life&way=true&code=1', '#see=life&way=nope&pkg=ms&code=1', '#see=life&way=true&pkg=ms@1&code=1', '#see=life&way=true&pkg=ms&major=x&code=1', '#see=life&way=true&pkg=ms&want=x&code=1', '#see=project&pkg=ms&code=1', '#see=update&pkg=ms&from=latest&code=1', '#see=update&pkg=ms&from=1.0.0&code=+', `#see=update&pkg=ms&from=1.0.0${'&code=1'.repeat(6)}`]
   for (const hash of bad) assert.deepEqual(readLink(hash), { problem: 'bad' }, hash)
+})
+
+test('the answer that is the bug travels by a short name', () => {
+  const marked = { ...life, way: 'changes', want: 'true', bug: [digest('2020-01-31'), digest('NaN')] }
+  assert.deepEqual(readLink(write(marked)), marked)
+  assert.ok(!write(marked).includes('2020-01-31'))
+  assert.notEqual(digest('ab'), digest('ba'))
+  assert.equal(new Set(Array.from({ length: 20000 }, (_, i) => digest(`answer ${i}`))).size, 20000)
+  const link = bug => readLink(`#see=life&way=changes&pkg=ms&code=m&bug=${encodeURIComponent(bug)}`)
+  for (const odd of ['A B', '<b>', '.', 'ab..cd', 'x', 'a'.repeat(17), Array(21).fill('ab').join('.')]) assert.ok(link(odd).problem, odd)
+  assert.equal(link('').bug, undefined)
 })

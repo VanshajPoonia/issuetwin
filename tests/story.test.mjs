@@ -56,6 +56,8 @@ test('the releases that run again: the newest known and both sides of each chang
   assert.equal(picked('obobobobobobobobobobobob').length, 12)
   assert.deepEqual(picked('obobobobobobobobobobobob').slice(0, 3), [23, 22, 21])
   assert.deepEqual(doubtful([[{ state: 'ran', out: 'a', v: 0 }, { state: 'ran', out: 'a', hash: '1', v: 1 }]]).map(r => r.v), [1, 0])
+  const ran = (...outs) => doubtful([outs.map((out, v) => ({ state: 'ran', out, v }))]).map(r => r.v)
+  assert.deepEqual([ran('a', 'a', 'a', 'b'), ran('a', 'a', 'a')], [[3, 2, 0], [2]], 'the first answer counts once there are two')
 })
 
 test('the same text with another hash is another answer', () => {

@@ -8,8 +8,10 @@ export function doubtful(groups) {
   const answered = groups.map(rows => rows.filter(r => answer(r) !== null))
   const picked = new Set(answered.flat().slice(-1))
   for (const rows of answered.toReversed()) {
+    // Somebody can call the first answer the bug, so it counts as soon as a second one exists.
+    const mixed = new Set(rows.map(answer)).size > 1
     for (let i = rows.length - 1; i >= 0; i--) {
-      if (i ? answer(rows[i]) === answer(rows[i - 1]) : rows[i].state !== 'bug') continue
+      if (i ? answer(rows[i]) === answer(rows[i - 1]) : !(rows[i].state === 'bug' || mixed && rows[i].state === 'ran')) continue
       for (const r of [rows[i], rows[i - 1]]) if (r && picked.size < 12) picked.add(r)
     }
   }

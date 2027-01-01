@@ -7,10 +7,18 @@ const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\p{Cf}\p{Zl}\p{
 // Emoji are built with joiners that would otherwise count as hidden.
 const hidden = text => HIDDEN.test(text.replace(/\p{RGI_Emoji}/gv, ''))
 
-export function write({ see, way, pkg, major, from, to, want, codes }) {
+// A short name for one answer, so a link can say which answer is the bug without carrying it.
+export function digest(text) {
+  let a = 0xdeadbeef, b = 0x41c6ce57
+  for (const c of text) { a = Math.imul(a ^ c.codePointAt(0), 2654435761); b = Math.imul(b ^ c.codePointAt(0), 1597334677) }
+  return ((a ^ a >>> 15) >>> 0).toString(36) + ((b ^ b >>> 13) >>> 0).toString(36)
+}
+
+export function write({ see, way, pkg, major, from, to, want, codes, bug = [] }) {
   const fields = see === 'life' ? { see, way, pkg, major, ...way === 'true' ? { want } : {} } : { see, pkg, from, to }
   const query = new URLSearchParams(fields)
   for (const code of codes) query.append('code', code)
+  if (see === 'life' && bug.length) query.append('bug', bug.join('.'))
   const hash = `#${query}`
   return hash.length > LIMIT ? null : hash
 }
@@ -25,7 +33,9 @@ export function readLink(hash) {
   if (see === 'life') {
     const way = query.get('way'), major = query.get('major') ?? 'newest', want = query.get('want') ?? 'true'
     if (!['true', 'changes'].includes(way) || !/^(newest|all|\d{1,6})$/.test(major) || !['true', 'throws', 'runs'].includes(want) || codes.length !== 1) return bad
-    return { see, way, pkg, major, want, codes }
+    const bug = query.get('bug') ?? ''
+    if (!/^(?:[0-9a-z]{2,16}(?:\.[0-9a-z]{2,16}){0,19})?$/.test(bug)) return bad
+    return { see, way, pkg, major, want, codes, ...bug ? { bug: bug.split('.') } : {} }
   }
   const from = query.get('from') ?? '', to = query.get('to') ?? ''
   if (see !== 'update' || !parse(from) || (to && !parse(to)) || codes.length > 5) return bad
