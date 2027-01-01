@@ -31,6 +31,8 @@ async function redirectFor(path) {
 export function serve(port = 8940) {
   const server = createServer(async (req, res) => {
     try {
+      // A page elsewhere can point its own name at this computer, so only our own names are answered.
+      if (!['127.0.0.1', 'localhost'].some(name => req.headers.host === `${name}:${server.address().port}`)) throw Error('outside')
       const asked = new URL(req.url, 'http://127.0.0.1').pathname, moved = await redirectFor(asked)
       if (moved) return res.writeHead(moved.status, { location: moved.location }).end()
       const path = decodeURIComponent(asked)

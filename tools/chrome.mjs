@@ -46,7 +46,15 @@ export function openChrome(path) {
     const parts = (rest + text).split('\0')
     rest = parts.pop()
     for (const part of parts) {
-      const { id, result, error } = JSON.parse(part), want = waiting.get(id)
+      let said
+      try {
+        said = JSON.parse(part)
+      } catch {
+        // Not a browser we can talk to. Its end is then told like any other.
+        child.kill('SIGKILL')
+        return
+      }
+      const { id, result, error } = said, want = waiting.get(id)
       if (!want) continue
       answered = true
       waiting.delete(id)

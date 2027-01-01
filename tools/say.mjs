@@ -60,7 +60,7 @@ export const ACTION = {
   quiet: 'There is no answer to post, so no comment was written.',
   config: 'Give the action a package name. releases is empty, all or one major.',
   event: 'This action needs an event with an issue.',
-  refused: status => `GitHub answered ${status}. The workflow needs: permissions: issues: write`,
+  refused: status => `GitHub answered ${status}.${[401, 403, 404].includes(status) ? ' The workflow needs: permissions: issues: write' : ''}`,
   failed: 'The action failed before it could comment.'
 }
 
@@ -75,10 +75,10 @@ export function comment(r, { pkg, code, at, pieces }) {
   const shown = rest.length > 40 ? [...rest.slice(0, 40), ACTION.more(rest.length - 40)] : rest
   return [
     mark(pkg),
-    (r.end === 'done' ? ACTION.ran : ACTION.not)(pkg),
+    (['done', 'unsure'].includes(r.end) ? ACTION.ran : ACTION.not)(pkg),
     fence([headline, ...shown].join('\n'), 'text'),
     code && `${ACTION.code}${pieces > 1 ? ` ${ACTION.piece(at + 1, pieces)}` : ''}`,
     code && fence(cap(code, 3000), 'js'),
     r.link && `[${ACTION.link}](${r.link})`
-  ].filter(Boolean).join('\n\n')
+  ].filter(Boolean).join('\n\n').toWellFormed()
 }

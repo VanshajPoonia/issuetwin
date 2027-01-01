@@ -110,6 +110,12 @@ test('a very long result stays a comment GitHub takes', async () => {
   assert.match(written[0].body, /and 2960 more/)
 })
 
+test('a cut through an emoji is still good text, and random code was run', async () => {
+  const { written } = await action({ body: `\`\`\`js\n${'x'.repeat(2999)}\u{1f41e}\n\`\`\``, reply: { ...DONE, end: 'unsure', headline: 'This code gives a different answer each time.', answers: [], link: null } })
+  assert.ok(written[0].body.isWellFormed())
+  assert.match(written[0].body, /IssueTwin ran the code/)
+})
+
 test('an issue without fenced code gets told so and starts no browser', async () => {
   const { exit, chrome, written } = await action({ body: 'jar.ok() is broken @octocat' })
   assert.deepEqual([exit, chrome], [0, null])
@@ -132,8 +138,10 @@ test('a wrong setting is 2 and a GitHub that refuses is 3', async () => {
     const got = await action({ env })
     assert.deepEqual([got.exit, got.asked, got.chrome], [2, [], null])
   }
-  const got = await action({ status: 403 })
-  assert.deepEqual([got.exit, got.log], [3, 'GitHub answered 403. The workflow needs: permissions: issues: write\n'])
+  for (const [status, log] of [[403, 'GitHub answered 403. The workflow needs: permissions: issues: write\n'], [500, 'GitHub answered 500.\n']]) {
+    const got = await action({ status })
+    assert.deepEqual([got.exit, got.log], [3, log])
+  }
 })
 
 test('the action file passes no issue text through an expression', () => {

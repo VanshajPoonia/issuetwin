@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { get } from 'node:http'
 import { write, readLink, digest } from '../js/link.js'
 import { serve } from '../tools/serve.mjs'
 
@@ -78,6 +79,8 @@ test('the changed address of an issue leads to its link, as _redirects says', as
     }
     for (const path of ['/a/b/issues', '/a/b/issues/1/x', '/a/issues/1', '/nothing']) assert.equal((await at(path)).status, 404, path)
     assert.equal((await at('/js/link.js')).status, 200)
+    const named = host => new Promise((done, fail) => get({ port: server.address().port, host: '127.0.0.1', path: '/js/link.js', headers: { host }, agent: false }, res => { res.resume(); done(res.statusCode) }).on('error', fail))
+    assert.deepEqual([await named('evil.test'), await named(`localhost:${server.address().port}`)], [404, 200])
   } finally {
     server.close()
   }

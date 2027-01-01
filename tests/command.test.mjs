@@ -86,6 +86,13 @@ test('no Chrome and a Chrome that does not start end with 3', async () => {
   }
 })
 
+test('a browser that answers nonsense ends with 3 and not with 1', async () => {
+  const path = join(scratch(), 'chrome')
+  writeFileSync(path, "#!/usr/bin/env node\nrequire('fs').writeSync(4, 'oops\\0')\nsetInterval(() => {}, 1000)\n", { mode: 0o755 })
+  const { exit, err, temp } = await start(['jar', codeFile()], { chrome: path }).done
+  assert.deepEqual([exit, err, leftovers(temp)], [3, 'Chrome did not start.\n', []])
+})
+
 test('Ctrl C ends Chrome and removes its folder', async () => {
   const fake = fakeChrome(), run = start(['jar', codeFile(), '--json'], { chrome: fake.path })
   await until(() => seen(fake).asked)
