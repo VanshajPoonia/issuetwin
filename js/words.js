@@ -10,7 +10,8 @@ export const REASON = {
   noPart: part => `it has no ${part}`,
   notBoolean: got => `gave ${got} and not true or false`,
   threw: msg => `threw an error: ${msg}`,
-  flood: 'printed too much'
+  flood: 'printed too much',
+  manyNames: 'it gives out too many names to compare'
 }
 export const STOPPED = 'Stopped: '
 export const CUT = 'The output is longer than we show.'

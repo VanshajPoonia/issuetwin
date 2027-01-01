@@ -122,8 +122,27 @@ const inside = async () => {
     b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909)
     return `${s.length}:${(4294967296 * (2097151 & b) + (a >>> 0)).toString(36)}`
   }
+  // The names a release gives out. Nothing but the package itself runs here.
+  const listNames = async url => {
+    let ns
+    try { ns = await import(url) } catch (e) { return reply({ phase: 'load', msg: print(e, true)[0].slice(0, 300) }) }
+    reply({ phase: 'loaded' })
+    try {
+      const found = new Set(Object.keys(ns))
+      // What the default export holds, down to the types every object has. Getters are listed and never called.
+      for (let at = ns.default; (typeof at === 'function' || typeof at === 'object') && at && at !== Function.prototype && !KNOWN.has(at); at = Object.getPrototypeOf(at)) {
+        const skip = typeof at === 'function' ? ['length', 'name', 'prototype', 'caller', 'arguments'] : ['constructor']
+        for (const k of Object.getOwnPropertyNames(at)) if (!skip.includes(k)) found.add(k)
+      }
+      // Two underscores in front mean private by habit.
+      reply({ phase: 'done', names: [...found].filter(k => !k.startsWith('__')).slice(0, 3001) })
+    } catch (e) {
+      reply({ phase: 'threw', msg: print(e, true)[0].slice(0, 500) })
+    }
+  }
   onmessage = async ({ data: j }) => {
     onmessage = null
+    if (j.kind === 'names') return listNames(j.url)
     const names = ['m', '__all', '__parts', 'require'], line = j.kind === 'line'
     for (const name of j.names) try { new Function(name, ''); if (name && !names.includes(name)) names.push(name) } catch {}
     const make = body => new Function(...names, body)
@@ -211,6 +230,11 @@ const src = URL.createObjectURL(new Blob([`(${inside})()`], { type: 'text/javasc
 // Pasted code can post anything, so the frame builds every reply from known fields.
 const text = (x, most) => typeof x === 'string' ? x.slice(0, most) : ''
 const clean = (r, id) => ({ id, phase: r.phase, at: Number.isInteger(r.at) ? r.at : 0, msg: text(r.msg, 500), out: text(r.out, 4000), value: text(r.value, 200), answer: typeof r.answer === 'boolean' ? r.answer : null, from: r.from === 'package' ? 'package' : 'line', cut: r.cut === true, hash: text(r.hash, 64), unseen: r.unseen === true })
+// A list too long to send whole says so, because a cut list would show names as gone that are not.
+const listed = (r, id) => {
+  const names = Array.isArray(r.names) ? r.names : []
+  return { ...clean(r, id), names: names.slice(0, 3000).filter(n => typeof n === 'string').map(n => n.slice(0, 100)), cut: names.length > 3000 }
+}
 if (self.origin === 'null' && parent !== self) onmessage = e => {
   if (e.source !== parent || e.data !== 'open' || !e.ports[0]) return
   onmessage = null
@@ -218,7 +242,7 @@ if (self.origin === 'null' && parent !== self) onmessage = e => {
   port.onmessage = ({ data: j }) => {
     const w = new Worker(src)
     let t = setTimeout(() => end({ phase: 'slowLoad' }), j.loadMs ?? 20000), loaded = false, over = false
-    const end = r => { if (over) return; over = true; clearTimeout(t); w.terminate(); port.postMessage(clean(r, j.id)) }
+    const end = r => { if (over) return; over = true; clearTimeout(t); w.terminate(); port.postMessage((j.kind === 'names' ? listed : clean)(r, j.id)) }
     // One order only: loaded once, then one last reply. The clock is never started again.
     w.onmessage = ({ data: r }) => {
       if (r?.box !== 1) return

@@ -29,6 +29,10 @@ function result(kind, reply, cause, want, parts) {
   const why = cause === 'missing' ? REASON.missing : cause === 'noBrowser' && reply.phase === 'load' ? REASON.noBrowser : null
   if (why) return { state: 'none', why, out: null }
   if (kind === 'line') return judge(reply, want)
+  if (kind === 'names') {
+    if (reply.phase === 'done' && !reply.cut) return { state: 'ran', why: '', names: reply.names }
+    return { state: 'none', why: reply.phase === 'done' ? REASON.manyNames : judge(reply, 'true').why }
+  }
   const out = output(reply)
   return out === null ? { ...judge(reply, 'true'), out } : { state: 'ran', why: '', out, cut: reply.cut, hash: reply.hash, unseen: reply.unseen }
 }

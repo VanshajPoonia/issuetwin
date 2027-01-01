@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { fake, meta, open } from './fake.mjs'
 
 // Talks to the box the way the engine does, and keeps every message as it arrives.
-const raw = (page, code) => page.evaluate(code => new Promise(done => {
+const raw = (page, code, kind = 'code') => page.evaluate(([code, kind]) => new Promise(done => {
   const frame = document.createElement('iframe'), got = []
   // Waits for the reply however slow the machine is, then a moment more for any that should not follow.
   const end = () => { frame.remove(); done(got) }
@@ -19,12 +19,12 @@ const raw = (page, code) => page.evaluate(code => new Promise(done => {
         clearTimeout(timer)
         timer = setTimeout(end, 500)
       }
-      if (got.length === 1) channel.port1.postMessage({ id: 1, pkg: 'jar', names: ['jar'], parts: [], kind: 'code', code, url: 'https://cdn.jsdelivr.net/npm/jar@1.0.0/+esm' })
+      if (got.length === 1) channel.port1.postMessage({ id: 1, pkg: 'jar', names: ['jar'], parts: [], kind, code, url: 'https://cdn.jsdelivr.net/npm/jar@1.0.0/+esm' })
     }
     frame.contentWindow.postMessage('open', '*', [channel.port2])
   }
   document.body.append(frame)
-}), code)
+}), [code, kind])
 
 const FIELDS = ['answer', 'at', 'cut', 'from', 'hash', 'id', 'msg', 'out', 'phase', 'unseen', 'value']
 
@@ -208,5 +208,43 @@ export default async function ({ browser, check }) {
     })
     await context.close()
     assert.deepEqual(found, { end: 'done', waiting: [] })
+  })
+
+  const listed = async (source, code = '') => {
+    const { context, page } = await setup(() => source)
+    const got = (await raw(page, code, 'names')).slice(1)
+    await context.close()
+    assert.equal(got.length, 1, JSON.stringify(got).slice(0, 300))
+    return got[0]
+  }
+
+  await check('the kind names lists what a package gives out and runs no pasted code', async () => {
+    const source = [
+      'export const format = 1',
+      'class Base { static old() {} }',
+      'class Main extends Base { static make() {} }',
+      'Main.extra = 1',
+      'Main.__secret = 1',
+      'Object.defineProperty(Main, "lazy", { get() { throw Error("a getter was called") }, enumerable: true })',
+      'export default Main'
+    ].join('\n')
+    // Code that would be a typo, then code that would answer by itself.
+    for (const code of ['this is not (javascript', 'postMessage({ box: 1, phase: "done", names: ["FORGED"] })']) {
+      const got = await listed(source, code)
+      assert.equal(got.phase, 'done', JSON.stringify(got))
+      assert.deepEqual([...got.names].sort(), ['default', 'extra', 'format', 'lazy', 'make', 'old'])
+    }
+    const plain = await listed('export default Object.assign(new (class Pen { draw() {} })(), { ink: 1 })')
+    assert.deepEqual([...plain.names].sort(), ['default', 'draw', 'ink'])
+    assert.deepEqual((await listed('export default [1]')).names.sort(), ['0', 'default', 'length'])
+  })
+
+  await check('a package cannot send more or other than names', async () => {
+    const forged = 'postMessage({ box: 1, phase: "loaded" }); postMessage({ box: 1, phase: "done", names: [5, { a: 1 }, "x".repeat(500), ...Array(4000).fill("n")], extra: 1, out: "y".repeat(9000) }); export default 1'
+    const got = await listed(forged)
+    assert.deepEqual(Object.keys(got).sort(), [...FIELDS, 'names'].sort())
+    assert.ok(got.names.length <= 3000 && got.names.every(n => typeof n === 'string' && n.length <= 100), `${got.names.length}`)
+    assert.deepEqual([got.cut, got.out.length, got.names[0].length], [true, 4000, 100])
+    assert.deepEqual((await listed('postMessage({ box: 1, phase: "loaded" }); postMessage({ box: 1, phase: "done", names: "abc" }); export default 1')).names, [])
   })
 }
