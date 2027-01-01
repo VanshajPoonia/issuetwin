@@ -1,5 +1,9 @@
 // A fake npm and a fake jsDelivr. Nothing outside 127.0.0.1 is reached.
 export const HOME = 'http://127.0.0.1:8940/'
+// All pages of one Chrome share one clipboard, so only one at a time may put something in and take it out.
+let turn = Promise.resolve()
+export const alone = steps => turn = turn.then(steps, steps)
+
 const CORS = { 'access-control-allow-origin': '*' }
 
 export function meta(versions, extra = {}) {

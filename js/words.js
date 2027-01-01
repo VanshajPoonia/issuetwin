@@ -243,6 +243,7 @@ export function updateWords({ lines, ran, left, seconds }) {
 
 export const LINK = {
   shared: 'Somebody sent you this code. Read it first. It runs only when you press the button.',
+  issue: 'This link opens an issue from GitHub. The button reads its code. Nothing runs before you press it again.',
   hidden: 'This link holds hidden characters, so we did not open it.',
   bad: 'This link is broken.'
 }

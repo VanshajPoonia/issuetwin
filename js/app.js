@@ -25,7 +25,7 @@ function open(focus) {
   if (link) {
     if (!link.problem) PAGES[see].fromLink(link)
     const banner = document.querySelector(`#${see} .banner`)
-    banner.textContent = LINK[link.problem ?? 'shared']
+    banner.textContent = LINK[link.problem ?? (link.issue ? 'issue' : 'shared')]
     banner.hidden = false
   }
   if (focus) document.querySelector(`#${see} h1`).focus()

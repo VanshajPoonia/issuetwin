@@ -1,6 +1,6 @@
 // The way in and the way out of part 1: paste anything, say which answer is the bug, then one next step.
 import assert from 'node:assert/strict'
-import { fake, meta, open, settled, text, HOME } from './fake.mjs'
+import { alone, fake, meta, open, settled, text, HOME } from './fake.mjs'
 
 const T = '```', n = v => Number(v.split('.')[2])
 const list = (major, count) => Array.from({ length: count }, (_, i) => `${major}.0.${i}`)
@@ -13,12 +13,17 @@ export default async function ({ browser, check }) {
     return { context, net, ...await open(context, hash) }
   }
   // A real paste event with its text, as a keyboard makes it.
-  async function paste(page, what) {
+  const paste = (page, what) => alone(async () => {
     await page.evaluate(t => navigator.clipboard.writeText(t), what)
     await page.focus('#lifeCode')
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.press('ControlOrMeta+V')
-  }
+  })
+  const copied = (page, name) => alone(async () => {
+    await page.getByRole('button', { name }).click()
+    await page.getByRole('button', { name: 'Copied', exact: true }).waitFor()
+    return page.evaluate(() => navigator.clipboard.readText())
+  })
   const go = async page => { await page.click('#lifeGo'); await settled(page); return text(page, '#lifeSay') }
   const next = page => text(page, '#lifeBody .next')
 
@@ -162,8 +167,7 @@ export default async function ({ browser, check }) {
     assert.ok(await page.evaluate(() => document.activeElement.dataset.answer), 'the focus stays on the press')
     assert.equal(await page.locator('.key:visible').count(), 1, 'one legend')
     assert.match(await next(page), /^It is gone since 1\.0\.4\. The newest 1\.x is 1\.0\.5 and it is healthy\./)
-    await page.getByRole('button', { name: 'Copy the link' }).click()
-    const link = await page.evaluate(() => navigator.clipboard.readText())
+    const link = await copied(page, 'Copy the link')
     await wet().click()
     assert.equal(await text(page, '#lifeSay'), 'The answer changed 2 times.')
     const other = await open(context, link.slice(HOME.length)), before = net.releases().length

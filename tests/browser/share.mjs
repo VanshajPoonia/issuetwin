@@ -1,7 +1,7 @@
 // The share link, the copy text and the picture.
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { fake, meta, open, run, settled, text, frames, HOME } from './fake.mjs'
+import { alone, fake, meta, open, run, settled, text, frames, HOME } from './fake.mjs'
 import { write } from '../../js/link.js'
 
 const list = ['1.0.0', '1.0.1', '1.0.2']
@@ -17,6 +17,13 @@ export default async function ({ browser, check }) {
     opened.page.on('dialog', d => { dialogs.push(d.message()); d.dismiss() })
     return { context, net, dialogs, ...opened }
   }
+
+  // The clipboard answers a moment later.
+  const copied = (page, name) => alone(async () => {
+    await page.getByRole('button', { name }).click()
+    await page.getByRole('button', { name: 'Copied', exact: true }).waitFor({ timeout: 2000 })
+    return page.evaluate(() => navigator.clipboard.readText())
+  })
 
   await check('a shared link fills the form and asks for nothing', async () => {
     const code = '</textarea><img src=x onerror=alert(1)>\nm()'
@@ -49,17 +56,11 @@ export default async function ({ browser, check }) {
     const { context, page } = await setup()
     await run(page, { pkg: 'jar', code: 'm() === true' })
     await settled(page)
-    const issue = page.getByRole('button', { name: 'Copy as a comment' })
-    await issue.click()
     const button = page.locator('#lifeBody .after button').first()
-    // The clipboard answers a moment later.
-    await page.waitForFunction(() => document.querySelector('#lifeBody .after button').textContent === 'Copied', null, { timeout: 2000 })
-    const copied = await page.evaluate(() => navigator.clipboard.readText())
-    assert.match(copied, /^\*\*Healthy in every 1\.x release\.\*\*\n\n[\s\S]*```js\nm\(\) === true\n```\n\nRun in Chrome \d+, time zone \S+, \d+ \w+ \d{4}\.$/)
+    assert.match(await copied(page, 'Copy as a comment'), /^\*\*Healthy in every 1\.x release\.\*\*\n\n[\s\S]*```js\nm\(\) === true\n```\n\nRun in Chrome \d+, time zone \S+, \d+ \w+ \d{4}\.$/)
     await page.waitForTimeout(1700)
     assert.equal(await button.textContent(), 'Copy as a comment')
-    await page.getByRole('button', { name: 'Copy the link' }).click()
-    const link = await page.evaluate(() => navigator.clipboard.readText())
+    const link = await copied(page, 'Copy the link')
     const other = await open(context, link.slice(HOME.length))
     assert.deepEqual([await other.page.inputValue('#lifePkg'), await other.page.inputValue('#lifeCode'), await other.page.inputValue('#lifeReleases')], ['jar', 'm() === true', '1'])
     await context.close()
@@ -70,8 +71,7 @@ export default async function ({ browser, check }) {
     await page.selectOption('#lifeReleases', 'all')
     await run(page, { pkg: 'jar', code: 'm()' })
     await settled(page)
-    await page.getByRole('button', { name: 'Copy the link' }).click()
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /&major=all&/)
+    assert.match(await copied(page, 'Copy the link'), /&major=all&/)
     await context.close()
   })
 

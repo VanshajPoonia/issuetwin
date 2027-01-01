@@ -234,6 +234,7 @@ export default async function ({ browser, check }) {
     await context.close()
   })
 
+  const ISSUE = 'This link opens an issue from GitHub. The button reads its code. Nothing runs before you press it again.'
   const SHARED = 'Somebody sent you this code. Read it first. It runs only when you press the button.'
 
   await check('a link with an issue or a text asks nothing before the press', async () => {
@@ -245,7 +246,7 @@ export default async function ({ browser, check }) {
       const { context, page, asked, outside } = await setup({ hash })
       await page.waitForTimeout(600)
       assert.deepEqual([outside(), asked], [[], []], hash)
-      assert.deepEqual([await text(page, '#life .banner'), ...await value(page, '#lifeCode'), await text(page, '#lifeGo')], [SHARED, code, button])
+      assert.deepEqual([await text(page, '#life .banner'), ...await value(page, '#lifeCode'), await text(page, '#lifeGo')], [button.startsWith('Read') ? ISSUE : SHARED, code, button])
       await press(page)
       if (button === 'Run it') assert.equal(await text(page, '#lifeSay'), 'Healthy in every 3.x release.')
       else assert.deepEqual([asked.length, ...await value(page, '#lifeCode')], [1, CODE])

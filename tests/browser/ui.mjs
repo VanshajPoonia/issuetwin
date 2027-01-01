@@ -1,7 +1,7 @@
 // Both widths, keyboard only, reduced motion and contrast. Screenshots go to shots/.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-import { fake, meta, open, settled, text, frames, byHand } from './fake.mjs'
+import { alone, fake, meta, open, settled, text, frames, byHand } from './fake.mjs'
 
 const SIZES = { wide: { viewport: { width: 1280, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
 const ALLOWED = /^(http:\/\/127\.0\.0\.1:8940|https:\/\/registry\.npmjs\.org|https:\/\/cdn\.jsdelivr\.net)\//
@@ -157,9 +157,12 @@ export default async function ({ browser, check }) {
       assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'focus is not lost')
       const said = await text(page, `#${see}Say`)
       await tab(/^Copy the link$/, 'Shift+Tab')
-      await page.keyboard.press('Enter')
-      await page.waitForFunction(() => document.activeElement.textContent === 'Copied')
-      assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(`#see=${see}&`))
+      const copied = await alone(async () => {
+        await page.keyboard.press('Enter')
+        await page.waitForFunction(() => document.activeElement.textContent === 'Copied')
+        return page.evaluate(() => navigator.clipboard.readText())
+      })
+      assert.match(copied, new RegExp(`#see=${see}&`))
       return said
     }
 
