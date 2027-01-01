@@ -109,7 +109,8 @@ export const NOTE = {
   left: n => n === 1 ? '1 test release was left out.' : `${n} test releases were left out.`,
   random: `${RANDOM} Take out the current date or the random part and run it again.`,
   unseen: 'Print the part you want to compare.',
-  threw: 'Some releases threw an error, so we don\'t know about them.'
+  threw: 'Some releases threw an error, so we don\'t know about them.',
+  bare: 'The code says true or false. We count false as the bug.'
 }
 
 export const checked = (total, major, seconds) => `${plural(total, 'release')}${major === null ? '' : ` of ${major}.x`} checked in ${seconds} seconds.`
@@ -252,6 +253,7 @@ export const NEXT = {
   opens: 'GitHub opens with the text filled in. You read it and send it yourself. We copied the text too, in case GitHub shows an empty page.',
   long: 'The text is too long for a link. We copied it, so paste it there.',
   look: 'See if somebody filed it already',
+  secret: 'Can this bug be used to attack people? Then don\'t file it in public. Report it on the Security page of the repo.',
   noRepo: 'npm does not say where this package takes its bugs. Copy the text and file it there.',
   major: n => `This is the newest release of an older line. The package is at ${n}.x now.`,
   runMajor: n => `Run it on ${n}.x too`,

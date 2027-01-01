@@ -43,5 +43,6 @@ export function nextStep(step, { job, marked, report, tools, story, run }) {
   open.addEventListener('click', () => { navigator.clipboard.writeText(body).catch(() => {}) })
   const words = /\.([A-Za-z_$][\w$]{2,})\s*\(/.exec(job.source)?.[1] ?? job.pkg
   return panel(el('p', {}, NEXT.alive(last)), open, el('p', { className: 'help' }, href ? NEXT.opens : NEXT.long),
+    el('p', { className: 'help' }, NEXT.secret),
     el('a', { href: searchIssues(repo, words), target: '_blank', rel: 'noreferrer' }, NEXT.look))
 }

@@ -132,6 +132,7 @@ function show(job, bad, said) {
   const lives = bad !== null || plain
   const found = lives ? words.lifeWords({ groups: marked, newest: job.newest, left: job.left, want: job.want, seconds, told: said }) : told
   if (lives && rows.some(r => r.unseen && r.state === 'bug')) found.notes.unshift(words.NOTE.unseen)
+  if (lives && !plain && !said && rows.some(r => r.state === 'bug')) found.notes.unshift(words.NOTE.bare)
   say.textContent = fix?.headline ?? found.headline
   const jars = rows.map((r, i) => { const li = jar(r); if (!lives) paint(li, r, told.letters[i]); return li })
   const kindOf = rows.map((r, i) => lives ? r.state : told.letters[i])
