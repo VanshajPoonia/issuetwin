@@ -1,5 +1,6 @@
 // Reads which packages a project has, from the text of its package.json or lockfile.
-import { parse } from './versions.js'
+import { parse, inRange } from './versions.js'
+import { goodName } from './imports.js'
 
 const LIMIT = 10e6
 const SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies']
@@ -118,4 +119,107 @@ export function read(text) {
   if (/^# yarn lockfile v1\s*$/m.test(clean) || /^__metadata:/m.test(clean)) return yarn(lines)
   if (/^lockfileVersion:/m.test(clean)) return pnpm(lines)
   return { problem: 'unknown' }
+}
+
+// A spec that points somewhere else than npm. No range holds a slash, so one means an address or a folder.
+const ELSEWHERE = /\/|^(?:workspace|file|link|portal|patch|git|github|gitlab|bitbucket|gist|https?|ssh):/
+const NUMBER = /(?:^|[@/])v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/
+
+// What a lockfile wrote for one dependency: a version, or an address or folder of its own.
+function installed(value) {
+  const plain = String(value).replace(/["']/g, '').replace(/\(.*$/, '').replace(/_.*$/, '')
+  // yarn gives your own workspaces a version of their own.
+  const found = /^(?:link|file|workspace|git|https?|ssh|github)[:+]|:\/\/|^github\.com\/|-use\.local$/.test(plain) ? null : NUMBER.exec(plain)
+  return found ? { version: found[1] } : { local: true }
+}
+
+// Every dependency a package.json names, each once.
+function declared(manifest) {
+  const list = new Map()
+  for (const section of SECTIONS) {
+    for (const [as, spec] of Object.entries(manifest[section] ?? {})) {
+      if (list.has(as) || typeof spec !== 'string') continue
+      const alias = /^npm:(@?[^@]+)(?:@(.*))?$/.exec(spec)
+      list.set(as, alias ? { as, name: alias[1], range: alias[2] ?? '*' } : { as, name: as, range: spec })
+    }
+  }
+  return [...list.values()]
+}
+
+// package-lock 2 and 3 keep what was installed for each name.
+function fromPackages(packages) {
+  return ({ as }) => {
+    const entry = Object.hasOwn(packages, `node_modules/${as}`) ? packages[`node_modules/${as}`] : null
+    if (!entry) return null
+    return entry.link || /^(?:git|file:|link:|github:)/.test(entry.resolved ?? '') ? { local: true } : installed(entry.version)
+  }
+}
+
+// yarn writes the version under every range that was asked for, yours too.
+function fromYarn(lines) {
+  const specs = new Map()
+  let asked = null
+  for (const line of lines) {
+    const header = line.startsWith('? ') ? `${line.slice(2)}:` : line
+    if (header !== ':' && /^[^\s#].*:$/.test(header)) asked = header.slice(0, -1).replaceAll('"', '').split(',').map(spec => spec.trim())
+    else if (asked) {
+      const found = /^ {2}version(?: "([^"]+)"|: "?([^"\s]+)"?)$/.exec(line)
+      if (!found) continue
+      for (const spec of asked) specs.set(spec, found[1] ?? found[2])
+      asked = null
+    }
+  }
+  return ({ as, name, range }) => {
+    const spec = name === as ? range : `npm:${name}@${range}`
+    const version = specs.get(`${as}@${spec}`) ?? specs.get(`${as}@npm:${spec}`)
+    return version ? installed(version) : null
+  }
+}
+
+// pnpm lists what the project itself has, under importers "." or at the top in older files.
+function fromPnpm(lines) {
+  const versions = new Map(), path = []
+  for (const line of lines) {
+    const found = /^( *)(?:'([^']+)'|"([^"]+)"|([^\s:'"#?-][^:]*)):(?: +(.*))?$/.exec(line)
+    if (!found) continue
+    const [, space, single, double, bare, value] = found
+    while (path.length && path.at(-1).depth >= space.length) path.pop()
+    path.push({ depth: space.length, key: single ?? double ?? bare })
+    const keys = path.map(p => p.key), [section, name, field] = keys[0] === 'importers' ? keys[1] === '.' ? keys.slice(2) : [] : keys
+    if (value && SECTIONS.includes(section) && name && (field === undefined || field === 'version')) versions.set(name, value)
+  }
+  return ({ as }) => versions.has(as) ? installed(versions.get(as)) : null
+}
+
+// The packages that are yours, with the version the lockfile has for each. '' means the file does not say.
+export function direct(text, manifest = '') {
+  const file = read(text)
+  if (file.problem) return file
+  const clean = text.replace(/^\uFEFF/, '').trim(), lines = clean.split(/\r?\n/)
+  let list, lookup = () => null
+  if (file.kind === 'package.json') list = declared(JSON.parse(clean))
+  else {
+    const data = file.kind === 'package-lock.json' ? JSON.parse(clean) : null
+    if (isObject(data?.packages?.[''])) {
+      list = declared(data.packages[''])
+      lookup = fromPackages(data.packages)
+    } else {
+      if (!manifest.trim()) return { problem: 'manifest' }
+      const yours = read(manifest)
+      if (yours.problem === 'broken' || yours.problem === 'tooBig') return { problem: yours.problem }
+      if (yours.kind !== 'package.json') return { problem: 'notManifest' }
+      list = declared(JSON.parse(manifest.replace(/^\uFEFF/, '').trim()))
+      lookup = data ? ({ as }) => data.dependencies && Object.hasOwn(data.dependencies, as) ? installed(data.dependencies[as]?.version) : null
+        : file.kind === 'yarn.lock' ? fromYarn(lines) : fromPnpm(lines)
+    }
+  }
+  return {
+    deps: list.map(dep => {
+      const found = lookup(dep), local = ELSEWHERE.test(dep.range) || Boolean(found?.local), pinned = dep.range.replace(/^=/, '')
+      // Not found under its name: the one version in the lockfile that fits, or the pinned one.
+      const fits = file.kind === 'package.json' ? [] : file.found.filter(f => f.name === dep.name && f.version && inRange(f.version, dep.range) === true)
+      const version = local ? '' : found?.version ?? (fits.length === 1 ? fits[0].version : parse(pinned) ? pinned.replace(/^v/, '') : '')
+      return { ...dep, version, ask: !local && goodName(dep.name) && (version !== '' || inRange('0.0.0', dep.range) !== null) }
+    })
+  }
 }
