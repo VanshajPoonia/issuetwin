@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readPaste, best, packages, owner, packageName } from '../js/paste.js'
+import { readPaste, best, packages, owner, packageName, fenced } from '../js/paste.js'
 
 const T = '```'
 
@@ -33,4 +33,14 @@ test('which piece and which package', () => {
   assert.deepEqual(['dayjs/plugin/utc', '@a/b/c', './x', 'node:fs', 'fs/promises', '#in', '__proto__'].map(owner), ['dayjs', '@a/b', null, null, null, null, null])
   const typed = { 'lodash@4.17.15': 'lodash', ' lodash ': 'lodash', 'https://www.npmjs.com/package/lodash': 'lodash', 'react-dom/server': 'react-dom', '@a/b@1.0.0': '@a/b', JSONStream: 'JSONStream', 'left pad': 'left pad' }
   for (const [from, to] of Object.entries(typed)) assert.equal(packageName(from), to, from)
+})
+
+test('an issue address takes only names that can stand in an address', () => {
+  assert.deepEqual(readPaste('github.com/colinhacks/zod/issues/91#issuecomment-1').issue, { owner: 'colinhacks', repo: 'zod', number: 91 })
+  for (const bad of ['github.com/a/../issues/1', `github.com/a/b/issues/${'9'.repeat(11)}`]) assert.equal(readPaste(`https://${bad}`).issue, undefined, bad)
+})
+
+test('only fenced code of an issue body is code', () => {
+  assert.deepEqual(fenced('It just broke.\nimport x from "y"'), [])
+  assert.deepEqual(fenced('a\n```js\nimport jar from "jar"\n```\nb'), [{ code: 'import jar from "jar"', pkgs: ['jar'] }])
 })

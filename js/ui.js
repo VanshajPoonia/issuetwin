@@ -92,10 +92,10 @@ export function reveal(node) {
   node.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
 }
 
-// One button starts and stops. It never turns off, so focus stays on it.
-export function mainButton(form, button, say, run) {
-  const idle = button.textContent, section = button.closest('section')
-  let active = null, since = 0, current = Promise.resolve()
+// One button starts and stops. It never turns off, so focus stays on it. named can say what it does just now.
+export function mainButton(form, button, say, run, named = () => undefined) {
+  const first = button.textContent, section = button.closest('section'), idle = () => named() ?? first
+  let active = null, since = 0, held = 0, current = Promise.resolve()
   async function go(mine) {
     let label
     try {
@@ -103,7 +103,7 @@ export function mainButton(form, button, say, run) {
     } finally {
       if (active === mine) {
         active = null
-        button.textContent = label ?? idle
+        button.textContent = label ?? idle()
         section.toggleAttribute('data-busy', false)
         if (mine.signal.reason !== 'replaced' && say.textContent) reveal(say)
       }
@@ -115,6 +115,7 @@ export function mainButton(form, button, say, run) {
       if (performance.now() - since > 400) active.abort()
       return
     }
+    if (performance.now() < held) return
     active = new AbortController()
     since = performance.now()
     button.textContent = BUTTON.stop
@@ -127,10 +128,13 @@ export function mainButton(form, button, say, run) {
     async start() {
       active?.abort('replaced')
       await current
+      held = 0
       form.requestSubmit()
     },
     stop: reason => active?.abort(reason),
-    reset: () => { if (!active) button.textContent = idle }
+    // The second press of a double press must not do what the button says now.
+    hold: () => { held = performance.now() + 400 },
+    reset: () => { if (!active) button.textContent = idle() }
   }
 }
 

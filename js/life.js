@@ -1,6 +1,7 @@
 // Part 1: a piece of code on every release of one package.
 import { load, majors } from './registry.js'
 import { prepare } from './imports.js'
+import { openIssue, reads } from './from.js'
 import { parse } from './versions.js'
 import { answer, doubtful, life } from './story.js'
 import { auto, mark, next } from './verdict.js'
@@ -58,6 +59,7 @@ export function fill({ pkg: name, major = 'newest', code: source, want: should =
   want = should
   sent = bug
   grow(code)
+  button.reset()
 }
 
 // What the code imports always wins over the name in the field.
@@ -74,16 +76,27 @@ function understand() {
   if (!found.pieces) return
   const { pieces } = found
   if (pieces[0].code === text.trim()) return name(pieces[0].pkgs)
-  const quiet = (label, onclick) => el('button', { type: 'button', className: 'quiet', onclick }, label)
-  const take = at => {
-    code.value = pieces[at].code
-    grow(code)
-    name(pieces[at].pkgs)
-    took.replaceChildren(words.PASTE.took(at + 1, pieces.length),
-      ...pieces.length > 1 ? [quiet(words.PASTE.other, () => { forget(); empty(); take((at + 1) % pieces.length) })] : [],
-      quiet(words.PASTE.back, () => { forget(); empty(); code.value = text; took.replaceChildren(); grow(code); code.focus() }))
+  const back = quiet(words.PASTE.back, () => { forget(); empty(); code.value = text; took.replaceChildren(); grow(code); button.reset(); code.focus() })
+  const at = best(pieces, pkg.value.trim() || null)
+  name(pieces[at].pkgs)
+  take(pieces, at, i => words.PASTE.took(i + 1, pieces.length), back)
+}
+
+const quiet = (label, onclick) => el('button', { type: 'button', className: 'quiet', onclick }, label)
+
+// Puts one piece of a longer text in the field. about says what stands under it.
+function take(pieces, at, about, ...more) {
+  code.value = pieces[at].code
+  grow(code)
+  const other = () => {
+    const to = (at + 1) % pieces.length
+    forget()
+    empty()
+    name(pieces[to].pkgs)
+    take(pieces, to, about, ...more)
   }
-  take(best(pieces, pkg.value.trim() || null))
+  took.replaceChildren(about(at), ...pieces.length > 1 ? [' ', quiet(words.PASTE.other, other)] : [], ...more)
+  button.reset()
 }
 
 // Reads the form and asks npm which releases there are.
@@ -92,7 +105,6 @@ async function ready(signal) {
   pkg.value = packageName(pkg.value)
   const name = pkg.value, source = code.value.trim(), read = readPaste(source)
   if (read.problem && read.problem !== 'empty') { say.textContent = words.PASTE[read.problem]; return }
-  if (read.issue) { say.textContent = words.PASTE.issue; return }
   if (read.pkg) { say.textContent = words.PASTE.pkg(read.pkg); return }
   if (!name || !source) {
     need.textContent = source ? words.EMPTY.pkg : words.EMPTY.code
@@ -194,7 +206,27 @@ function showUnsure(job, lists, headline, said = []) {
   arrange(body, [notes(said), ...lists, reasons(job.rows)])
 }
 
+// What openIssue may touch. A piece of an issue is new code, so nothing of the old form stays.
+const issueForm = {
+  took, say, need, pkg, offer,
+  put(pieces, at, about) {
+    releases.length = 2
+    want = 'true'
+    sent = []
+    take(pieces, at, about)
+  }
+}
+
 async function run(signal) {
+  const { issue } = resume ? {} : readPaste(code.value)
+  if (issue) {
+    const link = code.value
+    empty()
+    await openIssue(issue, signal, issueForm)
+    // New code under the button is a stranger's, so a double press must not run it.
+    if (!signal.aborted && code.value !== link) button.hold()
+    return
+  }
   const job = resume ?? await ready(signal)
   if (!job || signal.reason === 'replaced') return
   resume = null
@@ -235,7 +267,8 @@ async function run(signal) {
   return words.BUTTON.rest
 }
 
-const button = mainButton(form, $('lifeGo'), say, run)
+// With a link to an issue in the field the press reads it.
+const button = mainButton(form, $('lifeGo'), say, run, () => reads(code.value))
 export const stop = button.stop
 
 form.addEventListener('input', e => {

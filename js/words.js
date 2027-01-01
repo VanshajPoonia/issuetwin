@@ -281,9 +281,27 @@ export const PASTE = {
   other: 'Take the next piece',
   back: 'Put my text back',
   noCode: 'We found no code in this text. Paste the code itself.',
-  issue: 'We can\'t read links yet. Open the issue, copy its text and paste it here.',
   address: 'That is an address and not code. Paste the code itself.',
   pkg: pkg => `Now paste code that uses ${pkg}.`
+}
+const clock = date => {
+  const d = new Date(Math.ceil(date / 60000) * 60000)
+  return [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':')
+}
+
+// An issue read from GitHub. The errors are named like the codes of js/issue.js.
+export const ISSUE = {
+  button: n => `Read issue ${n}`,
+  reading: n => `Reading issue ${n}`,
+  from: ({ owner, repo, number }, date) => `Issue ${number} of ${owner}/${repo}, from ${day(date)}. Read the code, then run it.`,
+  piece: (i, n) => `This is piece ${i} of ${n} in it.`,
+  gone: () => 'GitHub does not show this issue. It can be private, moved or gone. Paste its text instead.',
+  limit: until => `GitHub lets one network read 60 issues an hour without an account. That is used up until ${clock(until)}. Paste the text instead.`,
+  busy: () => 'GitHub did not give the issue just now. Try again in a minute or paste its text.',
+  network: () => "We can't reach GitHub. Paste the text instead.",
+  tooBig: () => 'This issue is too big to read. Paste the code you want to run.',
+  noCode: 'This issue has no code in it. Code in the comments is not read. Paste the code you want to run.',
+  which: 'Which package is it? The issue does not say.'
 }
 export const title = (story, rows) => {
   const e = story.events.findLast(e => e.kind !== 'gone')

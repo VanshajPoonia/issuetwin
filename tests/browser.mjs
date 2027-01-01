@@ -4,11 +4,12 @@ import { serve } from '../tools/serve.mjs'
 
 const need = createRequire(process.env.PLAYWRIGHT_FROM ?? new URL('../package.json', import.meta.url))
 const { chromium } = need('@playwright/test')
-const PARTS = ['box', 'replies', 'paste', 'proof', 'cases', 'share', 'project', 'first', 'sample', 'ui', 'live']
+const PARTS = ['box', 'replies', 'paste', 'proof', 'cases', 'share', 'project', 'first', 'sample', 'issue', 'ui', 'live']
 
 const names = process.argv.slice(2).length ? process.argv.slice(2) : PARTS
 const server = await serve()
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+// GitHub is faked. These names lead nowhere, so a part that forgot to fake it still reaches nothing.
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--host-resolver-rules=MAP github.com ~NOTFOUND, MAP *.github.com ~NOTFOUND'] })
 let failed = 0
 try {
   await Promise.all(names.map(async name => {

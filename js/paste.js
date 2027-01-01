@@ -35,18 +35,24 @@ function fences(text) {
   return found.map(f => ({ lang: f.lang, code: f.lines.join('\n').trim() })).filter(f => f.code && CODE.has(f.lang))
 }
 
+// An issue, or null if a part of it could not stand in an address.
+export const issueAt = (owner, repo, number) => /^[\w-]+$/.test(owner) && /^(?!\.+$)[\w.-]+$/.test(repo) && /^\d{1,10}$/.test(number) ? { owner, repo, number: Number(number) } : null
+
+// The fenced code of an issue body. Its prose is never taken for code.
+export const fenced = text => fences(text).map(f => ({ code: f.code, pkgs: packages(f.code) }))
+
 // { issue } | { pkg } | { pieces: [{ code, pkgs }] } | { problem: 'empty' | 'tooBig' | 'noCode' }
 export function readPaste(text) {
   const clean = text.replace(/^\uFEFF/, '').trim()
   if (!clean) return { problem: 'empty' }
   if (clean.length > LIMIT) return { problem: 'tooBig' }
-  const issue = ISSUE.exec(clean)
-  if (issue) return { issue: { owner: issue[1], repo: issue[2], number: Number(issue[3]) } }
+  const address = ISSUE.exec(clean), issue = address && issueAt(address[1], address[2], address[3])
+  if (issue) return { issue }
   const npm = NPM.exec(clean)
   if (npm && goodName(npm[1])) return { pkg: npm[1] }
   if (/^https?:\/\/\S+$/i.test(clean)) return { problem: 'address' }
   if (/^\s{0,3}(?:`{3,}|~{3,})/m.test(clean)) {
-    const pieces = fences(clean).map(f => ({ code: f.code, pkgs: packages(f.code) }))
+    const pieces = fenced(clean)
     return pieces.length ? { pieces } : { problem: 'noCode' }
   }
   return { pieces: [{ code: clean, pkgs: packages(clean) }] }

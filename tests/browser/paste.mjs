@@ -53,7 +53,6 @@ export default async function ({ browser, check }) {
   await check('addresses and texts without code say what to do', async () => {
     const { context, page } = await setup(() => 'export default 1')
     for (const [what, said] of [
-      ['https://github.com/a/b/issues/12', "We can't read links yet. Open the issue, copy its text and paste it here."],
       ['https://example.org/x', 'That is an address and not code. Paste the code itself.'],
       [`hello\n${T}sh\nls\n${T}`, 'We found no code in this text. Paste the code itself.']
     ]) {
