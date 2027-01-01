@@ -124,29 +124,37 @@ const inside = async () => {
   }
   onmessage = async ({ data: j }) => {
     onmessage = null
-    const names = ['m', '__all', 'require'], line = j.kind === 'line'
-    try { new Function(j.name, ''); if (j.name && !names.includes(j.name)) names.push(j.name) } catch {}
+    const names = ['m', '__all', '__parts', 'require'], line = j.kind === 'line'
+    for (const name of j.names) try { new Function(name, ''); if (name && !names.includes(name)) names.push(name) } catch {}
     const make = body => new Function(...names, body)
     const wrapped = line ? `return (async () => (\n${j.code}\n))()` : `return (async () => {\n${j.code}\n})()`
     try { make(wrapped) } catch (e) { return reply({ phase: 'typo', msg: print(e, true)[0] }) }
-    let ns
-    try { ns = await import(j.url) } catch (e) { return reply({ phase: 'load', msg: print(e, true)[0].slice(0, 300) }) }
-    // A plain copy of what the package exports, so it can be listed. A getter stays a getter.
-    const d = ns.default, copy = {}
-    for (const from of [ns, typeof d === 'object' && d ? d : {}]) {
-      for (const k of Object.keys(from)) {
-        if (k === 'default' || Object.hasOwn(copy, k)) continue
-        const { get } = Object.getOwnPropertyDescriptor(from, k)
-        Object.defineProperty(copy, k, { enumerable: true, configurable: true, ...get ? { get: () => from[k] } : { value: from[k], writable: true } })
+    const tried = await Promise.allSettled([j.url, ...j.parts.map(p => p.url)].map(url => import(url)))
+    const at = tried.findIndex(t => t.status === 'rejected')
+    if (at >= 0) return reply({ phase: 'load', at, msg: print(tried[at].reason, true)[0].slice(0, 300) })
+    const shape = ns => {
+      // A plain copy of what the package exports, so it can be listed. A getter stays a getter.
+      const d = ns.default, copy = {}
+      for (const from of [ns, typeof d === 'object' && d ? d : {}]) {
+        for (const k of Object.keys(from)) {
+          if (k === 'default' || Object.hasOwn(copy, k)) continue
+          const { get } = Object.getOwnPropertyDescriptor(from, k)
+          Object.defineProperty(copy, k, { enumerable: true, configurable: true, ...get ? { get: () => from[k] } : { value: from[k], writable: true } })
+        }
       }
+      const all = new Proxy(copy, {
+        get: (_, k) => Object.hasOwn(copy, k) ? copy[k] : k in ns ? ns[k] : d?.[k],
+        has: (_, k) => Object.hasOwn(copy, k) || k in ns || (d != null && k in Object(d))
+      })
+      return { m: typeof d === 'function' ? d : all, all }
     }
-    const all = new Proxy(copy, {
-      get: (_, k) => Object.hasOwn(copy, k) ? copy[k] : k in ns ? ns[k] : d?.[k],
-      has: (_, k) => Object.hasOwn(copy, k) || k in ns || (d != null && k in Object(d))
-    })
-    const m = typeof d === 'function' ? d : all, out = [], whole = []
-    const need = s => { if (s === j.pkg) return m; throw Error(`${s} is another package`) }
-    const args = names.map(n => n === '__all' ? all : n === 'require' ? need : m)
+    const [{ m, all }, ...parts] = tried.map(t => shape(t.value)), out = [], whole = []
+    const need = s => {
+      const at = j.parts.findIndex(p => `${j.pkg}/${p.sub}` === s)
+      if (s === j.pkg || at >= 0) return at < 0 ? m : parts[at].m
+      throw Error(`${s} is another package`)
+    }
+    const args = names.map(n => n === '__all' ? all : n === '__parts' ? parts : n === 'require' ? need : m)
     let size = 0
     const put = parts => {
       const full = parts.map(p => p[1]).join(' ')
@@ -194,7 +202,7 @@ const inside = async () => {
 const src = URL.createObjectURL(new Blob([`(${inside})()`], { type: 'text/javascript' }))
 // Pasted code can post anything, so the frame builds every reply from known fields.
 const text = (x, most) => typeof x === 'string' ? x.slice(0, most) : ''
-const clean = (r, id) => ({ id, phase: r.phase, msg: text(r.msg, 500), out: text(r.out, 4000), value: text(r.value, 200), answer: typeof r.answer === 'boolean' ? r.answer : null, from: r.from === 'package' ? 'package' : 'line', cut: r.cut === true, hash: text(r.hash, 64), unseen: r.unseen === true })
+const clean = (r, id) => ({ id, phase: r.phase, at: Number.isInteger(r.at) ? r.at : 0, msg: text(r.msg, 500), out: text(r.out, 4000), value: text(r.value, 200), answer: typeof r.answer === 'boolean' ? r.answer : null, from: r.from === 'package' ? 'package' : 'line', cut: r.cut === true, hash: text(r.hash, 64), unseen: r.unseen === true })
 if (self.origin === 'null' && parent !== self) onmessage = e => {
   if (e.source !== parent || e.data !== 'open' || !e.ports[0]) return
   onmessage = null

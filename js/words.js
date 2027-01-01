@@ -7,6 +7,7 @@ export const REASON = {
   slow: 'not finished in 2 seconds',
   slowLoad: 'not loaded in 20 seconds',
   missing: 'jsDelivr does not have it',
+  noPart: part => `it has no ${part} yet`,
   notBoolean: got => `gave ${got} and not true or false`,
   threw: msg => `threw an error: ${msg}`,
   flood: 'printed too much'

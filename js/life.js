@@ -112,7 +112,7 @@ async function ready(signal) {
   const rows = found.rows.filter(r => picked.includes(majorOf(r)))
     .map(r => ({ ...r, state: r.gone ? 'none' : 'wait', why: r.gone ? words.REASON.gone : '' }))
   const groups = picked.map(major => ({ major, rows: rows.filter(r => majorOf(r) === major) }))
-  return { way: how, pkg: name, code: made.code, source, want: want.value, all: wanted === 'all', newest, groups, rows, left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0 }
+  return { way: how, pkg: name, code: made.code, parts: made.parts, source, want: want.value, all: wanted === 'all', newest, groups, rows, left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0 }
 }
 
 // The link names the major that was run, so it says the same thing next year.
@@ -165,7 +165,7 @@ async function run(signal) {
 
   let done = 0
   const started = performance.now()
-  const box = { pkg: job.pkg, kind: job.way === 'changes' ? 'code' : 'line', code: job.code, want: job.want }
+  const box = { pkg: job.pkg, kind: job.way === 'changes' ? 'code' : 'line', code: job.code, parts: job.parts, want: job.want }
   let end = await inBox({
     ...box, rows,
     onRow: (i, result) => { Object.assign(rows[i], result); paint(jars.get(rows[i]), rows[i]) },

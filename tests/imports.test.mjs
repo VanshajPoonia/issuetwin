@@ -23,7 +23,8 @@ test('a commented import is not an import', () => {
 })
 
 test('refusals', () => {
-  assert.deepEqual(prepare(`import utc from 'dayjs/plugin/utc'`, 'dayjs'), { problem: 'part', what: 'dayjs/plugin/utc' })
+  assert.deepEqual(prepare(`import x from 'dayjs/../../evil'`, 'dayjs'), { problem: 'part', what: 'dayjs/../../evil' })
+  assert.deepEqual(prepare(`import x from 'dayjs/a?b'`, 'dayjs'), { problem: 'part', what: 'dayjs/a?b' })
   assert.deepEqual(prepare(`const a = require('assert')`, 'dayjs'), { problem: 'other', what: 'assert' })
   assert.deepEqual(prepare(`await import('dayjs')`, 'dayjs'), { problem: 'dynamic', what: 'import()' })
 })
@@ -48,4 +49,11 @@ test('the one line field takes a semicolon but no import', () => {
   for (const source of [`import m from 'dayjs'; m()`, `import { a } from 'dayjs'`, `import 'dayjs'`]) assert.deepEqual(line(source), { problem: 'line' }, source)
   assert.equal(line(`import x from 'other'`).problem, 'other')
   assert.equal(code('m();'), '\nm();', 'code keeps its semicolons')
+})
+
+test('a part of the package comes from the same release', () => {
+  const { code, parts } = prepare(`import dayjs from 'dayjs'\nimport utc from 'dayjs/plugin/utc'\nimport { a as b } from 'dayjs/plugin/tz.js'\nconst c = require('dayjs/plugin/utc')`, 'dayjs')
+  assert.deepEqual(parts, ['plugin/utc', 'plugin/tz.js'])
+  assert.match(code, /const dayjs = m; const utc = __parts\[0\]\.m; const \{ a: b ?\} = __parts\[1\]\.all;/)
+  assert.match(code, /require\('dayjs\/plugin\/utc'\)/)
 })

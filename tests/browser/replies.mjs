@@ -19,14 +19,14 @@ const raw = (page, code) => page.evaluate(code => new Promise(done => {
         clearTimeout(timer)
         timer = setTimeout(end, 500)
       }
-      if (got.length === 1) channel.port1.postMessage({ id: 1, pkg: 'jar', name: 'jar', kind: 'code', code, url: 'https://cdn.jsdelivr.net/npm/jar@1.0.0/+esm' })
+      if (got.length === 1) channel.port1.postMessage({ id: 1, pkg: 'jar', names: ['jar'], parts: [], kind: 'code', code, url: 'https://cdn.jsdelivr.net/npm/jar@1.0.0/+esm' })
     }
     frame.contentWindow.postMessage('open', '*', [channel.port2])
   }
   document.body.append(frame)
 }), code)
 
-const FIELDS = ['answer', 'cut', 'from', 'hash', 'id', 'msg', 'out', 'phase', 'unseen', 'value']
+const FIELDS = ['answer', 'at', 'cut', 'from', 'hash', 'id', 'msg', 'out', 'phase', 'unseen', 'value']
 
 export default async function ({ browser, check }) {
   async function setup(release = () => 'export default 1') {
@@ -49,7 +49,7 @@ export default async function ({ browser, check }) {
   await one('only known fields pass, with their types forced', 'postMessage({ box: 1, phase: "done", out: { a: 1 }, msg: 5, value: 7, answer: "yes", from: "me", cut: "x", hash: {}, ready: true, extra: 1, id: 99 })', got => {
     assert.equal(got.length, 1)
     assert.deepEqual(Object.keys(got[0]).sort(), FIELDS)
-    assert.deepEqual(got[0], { phase: 'done', out: '', msg: '', value: '', answer: null, from: 'line', cut: false, hash: '', unseen: false, id: 1 })
+    assert.deepEqual(got[0], { phase: 'done', at: 0, out: '', msg: '', value: '', answer: null, from: 'line', cut: false, hash: '', unseen: false, id: 1 })
   })
 
   await one('pasted code cannot say ready', 'postMessage({ box: 1, ready: true }); console.log(1)',

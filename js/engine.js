@@ -5,7 +5,9 @@ import { REASON } from './words.js'
 const WAIT = { network: 1000, busy: 5000 }
 const lanes = () => matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4 ? 3 : 8
 const camel = pkg => pkg.replace(/^@[^/]*\//, '').replace(/[^\w$]+([\w$])?/g, (_, c) => c?.toUpperCase() ?? '')
-const releaseUrl = (pkg, v) => `https://cdn.jsdelivr.net/npm/${pkg}@${v}/+esm`
+const releaseUrl = (pkg, v, part) => `https://cdn.jsdelivr.net/npm/${pkg}@${v}/${part ? `${part}/` : ''}+esm`
+// What people call these packages in their own code.
+const NICK = { lodash: ['_'], 'lodash-es': ['_'], underscore: ['_'], ramda: ['R'], zod: ['z'], jquery: ['$', 'jQuery'], 'js-yaml': ['yaml'], react: ['React'], 'moment-timezone': ['moment'], 'date-fns': ['dateFns'], three: ['THREE'], rxjs: ['Rx'], immutable: ['Immutable'], papaparse: ['Papa'], 'bignumber.js': ['BigNumber'], 'decimal.js': ['Decimal'], 'big.js': ['Big'], 'fast-deep-equal': ['equal'], classnames: ['cx'], yup: ['Yup'], joi: ['Joi'] }
 
 // Why did a release not load? The box cannot tell, so the page asks jsDelivr once.
 async function probe(url, signal) {
@@ -21,7 +23,9 @@ async function probe(url, signal) {
   }
 }
 
-function result(kind, reply, cause, want) {
+function result(kind, reply, cause, want, parts) {
+  const part = parts[reply.at - 1]
+  if (part && cause === 'missing') return { state: 'none', why: REASON.noPart(part), out: null }
   const why = cause === 'missing' ? REASON.missing : cause === 'noBrowser' && reply.phase === 'load' ? REASON.noBrowser : null
   if (why) return { state: 'none', why, out: null }
   if (kind === 'line') return judge(reply, want)
@@ -29,7 +33,7 @@ function result(kind, reply, cause, want) {
   return out === null ? { ...judge(reply, 'true'), out } : { state: 'ran', why: '', out, cut: reply.cut, hash: reply.hash, unseen: reply.unseen }
 }
 
-export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {
+export function startRun({ pkg, rows, kind, code, parts = [], want, onRow, onCount }) {
   const queue = rows.flatMap((r, i) => r.state === 'wait' ? [i] : []).reverse()
   const stopper = new AbortController(), pending = new Map()
   let done = rows.length - queue.length, over = false, paused = null, ready = false, sent = 0, frame, port, boxTimer, settle
@@ -48,7 +52,8 @@ export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {
   const ask = i => new Promise(resolve => {
     const id = ++sent
     pending.set(id, resolve)
-    port.postMessage({ id, pkg, name: camel(pkg), kind, code, url: releaseUrl(pkg, rows[i].v) })
+    const { v } = rows[i]
+    port.postMessage({ id, pkg, names: [camel(pkg), ...Object.hasOwn(NICK, pkg) ? NICK[pkg] : []], kind, code, url: releaseUrl(pkg, v), parts: parts.map(sub => ({ sub, url: releaseUrl(pkg, v, sub) })) })
   })
 
   async function one(i) {
@@ -58,7 +63,7 @@ export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {
       if (reply.phase === 'typo') return finish('typo', null, reply.msg)
       let cause = null
       if (reply.phase === 'load' && /Failed to bundle/.test(reply.msg)) cause = 'noBrowser'
-      else if (reply.phase === 'load' || reply.phase === 'slowLoad') cause = await probe(releaseUrl(pkg, rows[i].v), stopper.signal)
+      else if (reply.phase === 'load' || reply.phase === 'slowLoad') cause = await probe(releaseUrl(pkg, rows[i].v, parts[reply.at - 1]), stopper.signal)
       if (over) return
       if (cause in WAIT) {
         if (paused || tries) { paused ??= cause; return }
@@ -66,7 +71,7 @@ export function startRun({ pkg, rows, kind, code, want, onRow, onCount }) {
         if (over || paused) return
         continue
       }
-      onRow(i, result(kind, reply, cause, want))
+      onRow(i, result(kind, reply, cause, want, parts))
       onCount(++done, rows.length)
       return
     }
