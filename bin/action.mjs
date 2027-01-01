@@ -3,6 +3,7 @@
 // event file, never from a script, and never printed in the log, where a line can be a command to the runner.
 import { readFileSync } from 'node:fs'
 import { check } from '../tools/run.mjs'
+import { nothing } from '../js/job.js'
 import { ACTION, MOST_CODE, TOO_BIG, comment, mark } from '../tools/say.mjs'
 import { fenced, best } from '../js/paste.js'
 import { goodName } from '../js/imports.js'
@@ -36,7 +37,7 @@ function wrong(why) {
 
 // The run for the fenced code of the issue, with what the comment says about that code.
 async function answer(body, pkg, releases) {
-  const none = headline => ({ result: { end: 'input', headline, lines: [], answers: [], couldNotRun: [], link: null }, code: null })
+  const none = headline => ({ result: nothing('input', pkg, headline), code: null })
   if (body.length > MOST_CODE) return none(TOO_BIG)
   const pieces = fenced(body)
   if (!pieces.length) return none(ACTION.noCode)

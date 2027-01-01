@@ -1,7 +1,6 @@
 # IssueTwin
 
 > Which release of an npm package broke this code? IssueTwin runs the code on the releases in a closed box in Chrome and shows where the answer changes.
-
 No release is installed or run in Node. npm and jsDelivr see which package you ask for. Only run code you have read.
 
 ## Links
@@ -11,7 +10,6 @@ Send a person one of these. Put the code through `encodeURIComponent`. Nothing r
 - https://issuetwin.pages.dev/#see=life&issue=OWNER/REPO/NUMBER reads the code of a public GitHub issue.
 - https://issuetwin.pages.dev/#see=life&text=CODE takes code with its imports or the whole text of an issue.
 - https://issuetwin.pages.dev/#see=life&way=changes&pkg=lodash&major=4&code=CODE fills the form. `major` is `newest`, `all` or a number.
-
 Keep the part after `#` under 6000 characters.
 
 ## Command
@@ -30,12 +28,12 @@ Exit 0: no bug in the newest release asked for, or the same answer. 1: the bug i
 
 ## JSON
 
-One object. The fields keep their names.
+One object. The fields keep their names. This is a run on lodash 4 with the link cut short.
 
     {"tool":"issuetwin","version":"2.0.0","package":"lodash","releases":{"from":"4.0.0","to":"4.18.1","count":56},
      "end":"done","headline":"Born in 4.17.0. Gone in 4.17.2.","lines":[],
      "bug":{"since":"4.17.0","gone":"4.17.2","alive":false,"sure":true},
-     "answers":[{"from":"4.0.0","to":"4.16.6","count":34,"bug":false,"output":"true"}],
-     "couldNotRun":[{"release":"1.0.0","why":"no browser build"}],"next":{"kind":"update","to":"4.18.1"},"link":"https://issuetwin.pages.dev/#..."}
+     "answers":[{"from":"4.0.0","to":"4.16.6","count":34,"bug":false,"output":"true"},{"from":"4.17.0","to":"4.17.1","count":2,"bug":true,"output":"false"},{"from":"4.17.2","to":"4.18.1","count":20,"bug":false,"output":"true"}],
+     "couldNotRun":[],"next":{"kind":"update","to":"4.18.1"},"link":"https://issuetwin.pages.dev/#..."}
 
-`end` is `done` when there is an answer. With `paused`, `unsure`, `input`, `chrome`, `timeout`, `stopped`, `down` or `error` nothing is claimed about the bug. The headline says why.
+Each entry of `couldNotRun` has `release` and `why`. `end` is `done` when there is an answer. With `paused`, `unsure`, `input`, `chrome`, `timeout`, `stopped`, `down` or `error` nothing is claimed about the bug. The headline says why.

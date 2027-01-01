@@ -62,10 +62,10 @@ A maintainer can run the code of an issue by adding a label. The Action reads th
 ```yaml
 on: { issues: { types: [labeled] } }
 permissions: { issues: write }
-concurrency: issuetwin-${{ github.event.issue.number }}
 jobs:
   issuetwin:
     if: github.event.label.name == 'issuetwin'
+    concurrency: issuetwin-${{ github.event.issue.number }}
     runs-on: ubuntu-latest
     steps: [{ uses: VanshajPoonia/issuetwin@FULL_COMMIT_ID, with: { package: lodash } }]
 ```

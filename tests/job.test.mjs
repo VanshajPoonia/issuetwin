@@ -104,3 +104,10 @@ test('input the command can refuse without asking npm', async () => {
     assert.deepEqual([answer.end, answer.exit, answer.headline], ['input', 2, headline])
   }
 })
+
+test('a major that npm took back is a plain answer and not a crash', () => {
+  const run = finished(['1'])
+  Object.assign(run.rows[0], { state: 'none', why: 'taken off npm', out: undefined })
+  const answer = result(run, END)
+  assert.deepEqual([answer.exit, answer.headline, answer.lines], [3, "This could not run in any release. So we don't know.", []])
+})

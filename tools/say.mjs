@@ -33,7 +33,7 @@ const short = text => {
   const line = text.replace(/\s*[\r\n]+\s*/g, ' ')
   return line.length > 100 ? `${line.slice(0, 100)}…` : line
 }
-export const answerLine = a => `${a.from === a.to ? a.from : `${a.from} to ${a.to}`}, ${a.count} ${a.count === 1 ? 'release' : 'releases'}: ${short(a.output)}${a.bug ? ' (the bug)' : ''}`
+const answerLine = a => `${a.from === a.to ? a.from : `${a.from} to ${a.to}`}, ${a.count} ${a.count === 1 ? 'release' : 'releases'}: ${short(a.output)}${a.bug ? ' (the bug)' : ''}`
 
 // The lines about a result: the headline, one for each answer and how many could not run.
 export const said = r => [r.headline, ...r.lines, ...r.answers.map(answerLine), r.couldNotRun.length ? `${r.couldNotRun.length} could not run.` : null].filter(Boolean)
@@ -42,7 +42,8 @@ export const plain = r => [...said(r), r.link].filter(Boolean).map(clean).join('
 
 // The fields keep these names. New ones may come.
 export function json(r, version) {
-  const { exit, package: pkg, releases, end, headline, lines, bug, answers, couldNotRun, next, link } = r
+  // The exit code is left out. The process gives it.
+  const { package: pkg, releases, end, headline, lines, bug, answers, couldNotRun, next, link } = r
   const all = { tool: 'issuetwin', version, package: pkg, releases, end, headline, lines, bug, answers, couldNotRun, next, link }
   return JSON.stringify(all, null, 1).replace(HIDDEN, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }

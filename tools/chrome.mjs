@@ -19,10 +19,11 @@ const environment = () => Object.fromEntries(KEEP.flatMap(k => process.env[k] ==
 // Never --no-sandbox. The box is only as closed as the browser.
 const FLAGS = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--disable-breakpad', '--use-mock-keychain', '--password-store=basic']
 
+const START_WITHIN = 30000
 // chrome says what went wrong: it did not start, or it closed later.
 const failed = chrome => Object.assign(Error(`Chrome ${chrome}`), { chrome })
 
-export function openChrome(path, { startWithin = 30000 } = {}) {
+export function openChrome(path) {
   const dir = mkdtempSync(join(tmpdir(), 'issuetwin-'))
   const remove = () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   let child
@@ -61,7 +62,7 @@ export function openChrome(path, { startWithin = 30000 } = {}) {
     // Opens a page, waits for it and gives back a way to run one of our functions inside it.
     async page(url) {
       let timer
-      const late = new Promise((_, fail) => { timer = setTimeout(fail, startWithin, failed('start')) })
+      const late = new Promise((_, fail) => { timer = setTimeout(fail, START_WITHIN, failed('start')) })
       const { targetId } = await Promise.race([send('Target.createTarget', { url: 'about:blank' }), late]).finally(() => clearTimeout(timer))
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
       await send('Page.enable', {}, sessionId)

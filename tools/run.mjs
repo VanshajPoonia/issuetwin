@@ -2,15 +2,16 @@
 import { serve } from './serve.mjs'
 import { findChrome, openChrome } from './chrome.mjs'
 import { STOP } from './say.mjs'
+import { nothing } from '../js/job.js'
 
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
-export const LIMIT = 600000
+const LIMIT = 600000
 
 const inPage = async input => (await import('/js/job.js')).job(input)
 
 // input is what job() in js/job.js takes. The answer has the same shape when there was no run at all.
 export async function check(input, { chrome = findChrome(), limit = LIMIT } = {}) {
-  const none = (end, headline) => ({ end, exit: 3, package: input.pkg, releases: null, headline, lines: [], bug: null, answers: [], couldNotRun: [], next: null, link: null })
+  const none = (end, headline) => nothing(end, input.pkg, headline)
   if (!chrome) return none('chrome', STOP.noChrome)
   const server = await serve(0)
   let browser, stop

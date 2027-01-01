@@ -21,7 +21,7 @@ test('the README has no dash and no hyphen word outside its code', () => {
 
 test('llms.txt is short, plain and its links open', async () => {
   const llms = readFileSync(new URL('../llms.txt', import.meta.url), 'utf8')
-  assert.ok(llms.trimEnd().split('\n').length <= 45)
+  assert.ok(llms.trimEnd().split('\n').length <= 40)
   assert.doesNotMatch(llms, /npx/)
   for (const line of llms.replace(/^    .*$/gm, '').replace(/`[^`]*`/g, '').replace(/https?:\S+/g, '').split('\n')) plain(line.replace(/^\s*- /, ''), 'llms.txt')
   const { readLink } = await import('../js/link.js')

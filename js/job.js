@@ -83,10 +83,13 @@ function exitCode(run, said, newest) {
 
 const nextOf = ({ kind, to, major }) => kind === 'none' ? null : { kind, ...to && { to }, ...major !== undefined && { major } }
 
+// An answer that claims nothing, with the headline that says why.
+export const nothing = (end, pkg, headline, releases = null) => ({ end, exit: end === 'input' ? 2 : 3, package: pkg, releases, headline, lines: [], bug: null, answers: [], couldNotRun: [], next: null, link: null })
+
 // A finished or broken run as plain data. It claims nothing unless the run and its second look both ended.
 export function result(run, end) {
   const releases = { from: run.rows[0].v, to: run.rows.at(-1).v, count: run.rows.length }
-  const none = (kind, headline) => ({ end: kind, exit: kind === 'input' ? 2 : 3, package: run.pkg, releases, headline, lines: [], bug: null, answers: [], couldNotRun: [], next: null, link: null })
+  const none = (kind, headline) => nothing(kind, run.pkg, headline, releases)
   if (end.end === 'typo') return none('input', words.typo(end.msg))
   if (end.end !== 'done') return none('paused', (end.again ? words.unsure : words.partial)(end.end, end.why, end.done, run.rows.length))
   if (end.differs) return none('unsure', words.RANDOM)
@@ -97,7 +100,7 @@ export function result(run, end) {
   return {
     end: 'done', exit, package: run.pkg, releases,
     headline: told.fix?.headline ?? told.found.headline,
-    lines: [...told.found.lines, ...exit === 3 && newest.state === 'none' ? [words.NEWEST_UNKNOWN(newest.v)] : []],
+    lines: [...told.found.lines, ...exit === 3 && newest?.state === 'none' ? [words.NEWEST_UNKNOWN(newest.v)] : []],
     bug: told.lives ? bugIn(told.marked.at(-1)) : null,
     answers: told.told.parts.flatMap((parts, i) => parts.map(p => ({ from: run.groups[i].rows[p.from].v, to: run.groups[i].rows[p.to].v, count: p.count, bug: Boolean(bad?.has(p.key)), output: p.out }))),
     couldNotRun: told.rows.filter(r => r.state === 'none').map(r => ({ release: r.v, why: r.why })),
@@ -109,7 +112,7 @@ export function result(run, end) {
 // Runs inside a page of ours, for the command. releases is 'newest', 'all' or a major. from is the oldest release to run.
 export async function job({ pkg: asked, code, releases = 'newest', from }) {
   const pkg = packageName(asked), source = code.trim()
-  const stop = (end, headline) => ({ end, exit: end === 'input' ? 2 : 3, package: pkg, releases: null, headline, lines: [], bug: null, answers: [], couldNotRun: [], next: null, link: null })
+  const stop = (end, headline) => nothing(end, pkg, headline)
   if (!goodName(pkg)) return stop('input', words.ERROR.badName())
   if (!source) return stop('input', words.EMPTY.code)
   const made = prepare(source, pkg)
