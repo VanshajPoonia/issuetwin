@@ -12,12 +12,12 @@ Corners are 2 px. Only jars are round, and only at the bottom. The sheet is the 
 Onest for everything a person reads: 52 px titles, 36 px results, 17 px text. The system mono is for code and version numbers only.
 
 ## Layout
-From 1000 px the sheet is 460 px wide on the left and the shelf fills the right. Below that the shelf comes after the sheet. Up to 720 px the main button sticks to the bottom.
+From 1000 px the sheet is 460 px wide on the left and the shelf fills the right. Below that the shelf comes after the sheet. Up to 720 px the main button sticks to the bottom until there is a result. Then the next step is the one orange button.
 
 Before the first run the shelf shows a real example from our checked file, marked as an example. It leaves as soon as there is a result.
 
 ## Jars
-A beetle means the line failed, an empty jar is healthy, a dashed jar could not run. Letters stand for equal answers. Every row stands on a plank.
+A beetle means the bug is there, an empty jar is healthy, a dashed jar could not run. Letters stand for equal answers until somebody says which one is the bug. Every row stands on a plank. More than 8 equal jars in a row fold.
 
 ## Motion
 A beetle drops into its jar in 200 ms. Nothing else moves by itself.

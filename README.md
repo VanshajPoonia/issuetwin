@@ -1,6 +1,6 @@
 # IssueTwin
 
-When was this bug born? Run your code on every release of an npm package. It all happens in your browser.
+Which release broke it? Paste code that uses an npm package. It runs on every release, right in your browser.
 
 **Try it: https://issuetwin.pages.dev**
 
@@ -8,7 +8,8 @@ When was this bug born? Run your code on every release of an npm package. It all
 
 ## What it does
 
-- **Born when?** Write one line that should be true. See the releases where it failed. Or paste code and see where its answer changed.
+- **Find the release.** Paste your code or a whole issue. See every different answer and say which one is the bug. Then you know since when it is there and if it is gone.
+- **File it.** If the bug is alive in the newest release you get a filled issue for the right repo. You read it and send it yourself. If the bug is gone you get the install command.
 - **Update.** Write what must stay true. See if the new version breaks it.
 - **My project.** Paste a lockfile or `package.json`. We compare it with our list of 3 bugs.
 
@@ -37,7 +38,7 @@ Only run code you have read.
 
 ## Limits
 
-- Only packages that run in a browser. No TypeScript. One package at a time.
+- Only packages that run in a browser. No TypeScript. One package at a time. Parts of it such as `dayjs/plugin/utc` work.
 - A package can bring other packages along. Those are always the newest fitting ones.
 - Only tried in Chrome. Safari and Firefox are not tried. A real phone with little memory is not tried either.
 
@@ -53,7 +54,7 @@ Run it again before every publish. If an old release changed its answer the comm
 
 `npm test` needs no network.
 
-`npm run browser` needs Chrome and Playwright. It never opens a window. Run `npm install --no-save @playwright/test` first, or set `PLAYWRIGHT_FROM` to a `package.json` that can load it. Stop `npm start` before, because both use port 8940. The parts are `box`, `replies`, `proof`, `cases`, `share`, `project`, `first`, `sample`, `ui` and `live`. Name some to run only those:
+`npm run browser` needs Chrome and Playwright. It never opens a window. Run `npm install --no-save @playwright/test` first, or set `PLAYWRIGHT_FROM` to a `package.json` that can load it. Stop `npm start` before, because both use port 8940. The parts are `box`, `replies`, `paste`, `proof`, `cases`, `share`, `project`, `first`, `sample`, `ui` and `live`. Name some to run only those:
 
 ```
 npm run browser -- box cases
