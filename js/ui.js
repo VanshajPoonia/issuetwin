@@ -140,8 +140,15 @@ export function mainButton(form, button, say, run, named = () => undefined) {
 
 const LOCAL = ['localhost', '127.0.0.1', '[::1]']
 
-// The buttons after a result. copy false hides what would pin down an answer that changes by itself.
-export function after({ share, report, picture, copy = true }) {
+// Hands a file to the browser to keep.
+function save(blob, name) {
+  const href = URL.createObjectURL(blob)
+  el('a', { href, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(href), 10000)
+}
+
+// The buttons after a result. copy false hides what would pin down an answer that changes by itself. test: { name, text }
+export function after({ share, report, picture, copy = true, test }) {
   const hash = write(share), url = hash && `${location.origin}${location.pathname}${hash}`
   const area = el('textarea', { readOnly: true, rows: 6, className: 'paste' })
   const fallback = el('label', { className: 'field', hidden: true }, AFTER.here, area)
@@ -175,12 +182,11 @@ export function after({ share, report, picture, copy = true }) {
   const run = runOn(navigator.userAgent, Intl.DateTimeFormat().resolvedOptions().timeZone, new Date()), link = LOCAL.includes(location.hostname) ? null : url
   const issue = () => issueText({ ...report, run, link })
   const download = el('button', { type: 'button' }, AFTER.picture)
-  download.onclick = async () => {
-    const href = URL.createObjectURL(await draw(picture))
-    el('a', { href, download: `issuetwin-${share.pkg.replace(/^@/, '').replace('/', '_')}.png` }).click()
-    setTimeout(() => URL.revokeObjectURL(href), 10000)
-  }
+  download.onclick = async () => save(await draw(picture), `issuetwin-${share.pkg.replace(/^@/, '').replace('/', '_')}.png`)
+  const proof = test && el('button', { type: 'button' }, AFTER.test)
+  if (proof) proof.onclick = () => save(new Blob([test.text], { type: 'text/javascript' }), test.name)
   return { copies, bind, copy, comment: issue, hash, run, link, node: el('div', { className: 'results' },
-    el('div', { className: 'after' }, copy ? copies(AFTER.issue, issue) : null, url ? copies(AFTER.link, () => url) : null, copy ? download : null),
+    el('div', { className: 'after' }, copy ? copies(AFTER.issue, issue) : null, url ? copies(AFTER.link, () => url) : null, copy ? download : null, proof),
+    proof ? el('p', { className: 'help' }, AFTER.testHelp) : null,
     fallback) }
 }

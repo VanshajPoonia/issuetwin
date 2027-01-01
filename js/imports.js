@@ -3,7 +3,7 @@ const NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/i
 export const goodName = s => s.length <= 214 && NAME.test(s)
 
 const bare = code => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;])\/\/.*$/gm, '$1')
-const IMPORT = /^[ \t]*import\s+(?!\()(?:([\w$]+)(?:\s*,)?\s*)?(?:(?:\*\s+as\s+([\w$]+)|\{([^}]*)\})\s*)?(?:from\s*)?(['"])([^'"\n]+)\4[ \t]*;?/gm
+export const IMPORT = /^[ \t]*import\s+(?!\()(?:([\w$]+)(?:\s*,)?\s*)?(?:(?:\*\s+as\s+([\w$]+)|\{([^}]*)\})\s*)?(?:from\s*)?(['"])([^'"\n]+)\4[ \t]*;?/gm
 
 // A semicolon at the end of the one line, before a comment too.
 const ENDING = /;[;\s]*(?=$|\/\/[^'"`]*$)/

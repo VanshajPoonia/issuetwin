@@ -312,7 +312,12 @@ export const title = (story, rows) => {
   return e.kind !== 'first' && e.sure ? `Works in ${rows[e.i - 1].v}, broken since ${rows[e.i].v}` : `Broken in ${rows[e.i].v} and newer`
 }
 export const ASK = '<!-- Add one sentence about what you expected. -->'
-export const AFTER = { issue: 'Copy as a comment', link: 'Copy the link', picture: 'Download the picture', copied: 'Copied', here: 'Copy it from here' }
+export const AFTER = {
+  issue: 'Copy as a comment', link: 'Copy the link', picture: 'Download the picture', copied: 'Copied', here: 'Copy it from here',
+  test: 'Download a test', testHelp: 'For node:test. We did not run it in Node.'
+}
+// The first line of the downloaded test.
+export const TEST = (good, bad) => bad ? `// ${good ? `Passes in ${good} and fails` : 'Fails'} in ${bad}, as IssueTwin ran it in a browser.` : ''
 export const fold = (n, from, to) => `Show ${n} more jars, from ${from.split(',')[0]} to ${to.split(',')[0]}`
 export const more = n => `and ${n} more`
 export const lineNumber = (i, said) => `Line ${i + 1}: ${said}`

@@ -1,5 +1,6 @@
 // Start from the issue: read it, run it, take the answer back. GitHub and npm are both fake.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { fake, meta, open, settled, text, HOME } from './fake.mjs'
 
 const T = '```', n = v => Number(v.split('.')[2])
@@ -310,6 +311,23 @@ export default async function ({ browser, check }) {
     await page.focus('#lifeCode')
     await page.keyboard.type(' ')
     assert.equal(await button.isVisible(), false, 'gone with the result')
+    await context.close()
+  })
+
+  await check('a test file for code that says true and false', async () => {
+    const { context, page, errors } = await setup({ packages: { zod: meta(VERSIONS.slice(0, 5), REPO) }, release: (pkg, v) => `export const check = () => ${n(v) < 3}` })
+    await paste(page, CODE)
+    await press(page)
+    const button = page.getByRole('button', { name: 'Download a test' })
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+    assert.equal(download.suggestedFilename(), 'issuetwin-zod.test.mjs')
+    const file = readFileSync(await download.path(), 'utf8')
+    assert.match(file, /^\/\/ [^\n]*1\.0\.2[^\n]*1\.0\.3[^\n]*\nimport test from 'node:test'\nimport assert from 'node:assert\/strict'\nimport \{ check \} from 'zod'\n/)
+    assert.match(file, /\n {2}const n = 1\n {2}assert\.equal\(check\(n\) === true, true\)\n\}\)\n$/)
+    assert.match(await text(page, '#lifeBody'), /For node:test\. We did not run it in Node\./)
+    await paste(page, "import { check } from 'zod'\ncheck()\n'x'")
+    await press(page)
+    assert.deepEqual([await button.count(), errors], [0, []])
     await context.close()
   })
 }

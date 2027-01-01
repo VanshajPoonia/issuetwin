@@ -9,6 +9,7 @@ import { readPaste, best, packageName } from './paste.js'
 import { digest } from './link.js'
 import { EXAMPLES } from './examples.js'
 import { repair, nextStep } from './step.js'
+import { sides, merged, testFor } from './report.js'
 import * as words from './words.js'
 import { el, grow, jar, paint, jarList, shelf, arrange, notes, reasons, inBox, recheck, reveal, mainButton, after } from './ui.js'
 
@@ -194,7 +195,7 @@ function show(job, bad, said) {
   const shared = { see: 'life', way: plain ? 'true' : 'changes', pkg: job.pkg, major: job.all ? 'all' : String(job.groups[0].major), want: job.want, codes: [job.source], bug }
   const report = { headline: found.headline, lines: found.lines, parts: lives ? sides(marked, bad) : told.parts.flat(), facts: found.facts, notes: found.notes.filter(n => n !== words.NOTE.unseen), code: job.source }
   const picture = { headline: found.headline, pkg: job.pkg, code: job.source, jars: rows.map((r, i) => ({ state: r.state, letter: lives ? '' : told.letters[i] })) }
-  const tools = after({ share: shared, report, picture })
+  const tools = after({ share: shared, report, picture, test: testFor(job, marked, bad) })
   // Code from an issue goes back to it, once there is something to say.
   const issue = lives && rows.some(r => r.state !== 'none') ? job.from : null
   const act = fix ? fix.node : nextStep(step, { job, marked, report, tools, issue, story: lives ? life(marked.at(-1).rows) : null, run: major => reuse(job, { major, bug }) })
@@ -204,18 +205,6 @@ function show(job, bad, said) {
   for (const k of Object.values(KEYS)) k.hidden = k !== key
   arrange(body, [...found.facts.map(f => el('p', {}, f)), fix ? null : act, fix?.node, notes(found.notes), lives ? null : answers, ...shelves, key, reasons(rows), lives ? answers : null, fix ? null : tools.node])
 }
-
-// For the report: what the last healthy release printed and what the first bad one printed.
-function sides(groups, bad) {
-  if (!bad) return []
-  const rows = groups.at(-1).rows, story = life(rows), start = story.events.findLast(e => e.kind !== 'gone')
-  if (!start) return []
-  const good = rows.slice(0, start.i).findLast(r => r.state === 'ok') ?? rows.find(r => r.state === 'ok')
-  return [good, rows[start.i]].filter(Boolean).map(r => ({ title: `${r.v} gives`, out: r.out, cut: r.cut }))
-}
-
-// 'D. 1.9.1 to 1.11.17, 25 releases' and the same letter in two other lines read as one title.
-const merged = parts => [parts[0].title, ...parts.slice(1).map(p => p.title.replace(/^\S+ /, ''))].join(' and ')
 
 // The second run did not bear the first one out, so there is no story and nothing to copy.
 function showUnsure(job, lists, headline, said = []) {

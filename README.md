@@ -8,7 +8,7 @@ Which release broke it? Paste code that uses an npm package. It runs on the rele
 
 ## What it does
 
-- **Start from the issue.** Paste the link of a public GitHub issue. One press reads its code. You read it and a second press runs it. Putting `github.com/OWNER/REPO/issues/91` behind our address opens the same issue. There is a bookmark to drag and a button for a README.
+- **Start from the issue.** Paste the link of a public GitHub issue. One press reads its code. You read it and a second press runs it. Putting `github.com/OWNER/REPO/issues/91` behind our address opens the same issue. There is a bookmark to drag and a button for a README. Code that says true or false also gives a test file.
 - **Find the release.** Paste your code or a whole issue. See every different answer and say which one is the bug. Then you know since when it is there and if it is gone.
 - **File it.** If the bug is alive in the newest release you get a filled issue for the right repo. You read it and send it yourself. If the bug is gone you get the install command.
 - **Update.** Write what must stay true. See if the new version breaks it.
