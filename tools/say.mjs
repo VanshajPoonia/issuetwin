@@ -1,4 +1,6 @@
 // What the command and the Action say, and how a result is written out.
+import { fence } from '../js/words.js'
+
 export const FORM = 'node bin/issuetwin.mjs <package> <file or -> [--releases all|4] [--from 4.16.6] [--json]'
 export const USAGE = `Which release broke it? Runs your code on the releases of an npm package, in the closed box of the page.
 
@@ -43,4 +45,39 @@ export function json(r, version) {
   const { exit, package: pkg, releases, end, headline, lines, bug, answers, couldNotRun, next, link } = r
   const all = { tool: 'issuetwin', version, package: pkg, releases, end, headline, lines, bug, answers, couldNotRun, next, link }
   return JSON.stringify(all, null, 1).replace(HIDDEN, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+}
+
+export const ACTION = {
+  ran: pkg => `IssueTwin ran the code from this issue on releases of \`${pkg}\`.`,
+  not: pkg => `IssueTwin could not run this issue with \`${pkg}\`.`,
+  noCode: 'We found no code in this issue that we can run. Put it in a fenced block in the text of the issue.',
+  code: 'The code it ran:',
+  piece: (i, n) => `It is piece ${i} of ${n} in the issue.`,
+  link: 'Run it yourself',
+  more: n => `and ${n} more`,
+  done: n => `Commented on issue ${n}.`,
+  quiet: 'There is no answer to post, so no comment was written.',
+  config: 'Give the action a package name. releases is empty, all or one major.',
+  event: 'This action needs an event with an issue.',
+  refused: status => `GitHub answered ${status}. The workflow needs: permissions: issues: write`,
+  failed: 'The action failed before it could comment.'
+}
+
+// The hidden first line by which the comment of one package is found again.
+export const mark = pkg => `<!-- issuetwin:${pkg} -->`
+
+const cap = (text, most) => text.length > most ? `${text.slice(0, most)}…` : text
+
+// Text from the issue or from a release stands only inside a fence, where it can't ping anybody or end the block.
+export function comment(r, { pkg, code, at, pieces }) {
+  const [headline, ...rest] = said(r).map(line => cap(clean(line), 300))
+  const shown = rest.length > 40 ? [...rest.slice(0, 40), ACTION.more(rest.length - 40)] : rest
+  return [
+    mark(pkg),
+    (r.end === 'done' ? ACTION.ran : ACTION.not)(pkg),
+    fence([headline, ...shown].join('\n'), 'text'),
+    code && `${ACTION.code}${pieces > 1 ? ` ${ACTION.piece(at + 1, pieces)}` : ''}`,
+    code && fence(cap(code, 3000), 'js'),
+    r.link && `[${ACTION.link}](${r.link})`
+  ].filter(Boolean).join('\n\n')
 }

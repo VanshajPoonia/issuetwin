@@ -1,0 +1,19 @@
+name: IssueTwin
+description: Runs the code of an issue on the releases of an npm package and comments what changed.
+inputs:
+  package:
+    description: The npm package, such as lodash.
+    required: true
+  releases:
+    description: all, or one major such as 4. Empty means the newest major.
+    default: ''
+runs:
+  using: composite
+  steps:
+    # The issue is not named here. The script reads it from the event file.
+    - run: node "$GITHUB_ACTION_PATH/bin/action.mjs"
+      shell: bash
+      env:
+        ISSUETWIN_PACKAGE: ${{ inputs.package }}
+        ISSUETWIN_RELEASES: ${{ inputs.releases }}
+        GITHUB_TOKEN: ${{ github.token }}

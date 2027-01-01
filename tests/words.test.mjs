@@ -30,7 +30,7 @@ test('words.js has no dash and no hyphen word', () => {
 const command = await import('../tools/say.mjs')
 
 test('what the command says has no dash and no hyphen word', () => {
-  const texts = [command.USAGE, command.NO_FILE('bug.js'), command.TOO_BIG, ...Object.values(command.STOP).map(s => typeof s === 'function' ? s('x') : s)]
+  const texts = [command.USAGE, command.NO_FILE('bug.js'), command.TOO_BIG, ...Object.values({ ...command.STOP, ...command.ACTION }).map(s => typeof s === 'function' ? s('x', 2) : s)]
   for (const line of texts.join('\n').split('\n')) plain(line, 'say.mjs')
 })
 

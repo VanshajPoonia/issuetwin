@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { mkdtempSync, readdirSync, readlinkSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fake, meta, open } from './fake.mjs'
 
 const COMMAND = fileURLToPath(new URL('../../bin/issuetwin.mjs', import.meta.url))
+const ACTION = fileURLToPath(new URL('../../bin/action.mjs', import.meta.url))
 const PICK = "JSON.stringify(m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b'))"
 
 // Its own temp folder, so the Chrome profile of this one run can be seen.
@@ -103,6 +104,25 @@ export default async function ({ browser, check }) {
     const { exit, err } = await run.done
     assert.deepEqual([exit, err], [3, 'Chrome closed before the run was over.\n'])
     await gone(run, pid)
+  })
+
+  await check('the Action on a fake GitHub: one comment from the real run', async () => {
+    const event = join(mkdtempSync(join(tmpdir(), 'action-')), 'event.json'), written = []
+    writeFileSync(event, JSON.stringify({ issue: { number: 7, body: `pick is wrong\n\n\`\`\`js\n${PICK}\n\`\`\`\n` } }))
+    const hub = createServer((req, res) => {
+      let body = ''
+      req.on('data', d => body += d).on('end', () => {
+        if (req.method !== 'GET') written.push(JSON.parse(body).body)
+        res.writeHead(200, { 'content-type': 'application/json' }).end('[]')
+      })
+    })
+    await new Promise(done => hub.listen(0, '127.0.0.1', done))
+    const child = spawn(process.execPath, [ACTION], { env: { ...process.env, GITHUB_EVENT_PATH: event, GITHUB_REPOSITORY: 'jar-org/jar', GITHUB_API_URL: `http://127.0.0.1:${hub.address().port}`, GITHUB_TOKEN: 'none', ISSUETWIN_PACKAGE: 'lodash' } })
+    const exit = await new Promise(done => child.on('close', done))
+    hub.close()
+    assert.deepEqual([exit, written.length], [0, 1])
+    assert.match(written[0], /^<!-- issuetwin:lodash -->[\s\S]*4\.17\.0 to 4\.17\.1, 2 releases/)
+    return written[0].split('\n')[5]
   })
 
   // job() of js/job.js inside a page, where npm and jsDelivr can be faked.
