@@ -74,7 +74,7 @@ Put a full commit id in place of `FULL_COMMIT_ID`. `releases` can be `all` or on
 
 ### What is tried
 
-The command ran on a Mac with Node 26 and Chrome. The tests also pass on Node 24. The Action ran against a fake GitHub on that Mac. It has not run on GitHub. Linux, Windows, Edge, Brave and Node 20 are not tried.
+The command ran on a Mac with Node 26 and Chrome. The tests also pass on Node 24. The Action ran on GitHub's `ubuntu-latest` on 2 January 2027, on one test issue. The command on other Linux systems, Windows, Edge, Brave and Node 20 are not tried.
 
 ## The closed box
 
