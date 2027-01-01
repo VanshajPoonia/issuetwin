@@ -140,9 +140,17 @@ export default async function ({ browser, check }) {
     const { context, page, registry } = await setup(browser, three, async () => { await new Promise(done => setTimeout(done, 300)); return names('one') })
     await page.fill('#projectText', THREE)
     await page.dblclick('#projectGo')
-    await page.waitForTimeout(500)
-    assert.deepEqual([await frames(page), await text(page, '#projectGo')], [1, 'Stop'])
-    await settled(page, '#projectGo')
+    assert.equal(await text(page, '#projectGo'), 'Stop')
+    // Between two packages no box is open for a moment, so the count is watched until the end.
+    const most = await page.evaluate(async () => {
+      let most = 0
+      while (document.querySelector('#projectGo').textContent === 'Stop') {
+        most = Math.max(most, document.querySelectorAll('iframe').length)
+        await new Promise(done => setTimeout(done, 10))
+      }
+      return most
+    })
+    assert.equal(most, 1)
     assert.deepEqual(registry(), ['a', 'b', 'c'])
     await context.close()
   })
