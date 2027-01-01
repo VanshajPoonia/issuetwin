@@ -18,7 +18,7 @@ export const RANDOM = 'This code gives a different answer each time.'
 export const UNSEEN = "We can't say. We can't see inside this value."
 export const NOTHING = 'Nothing printed'
 export const RUNNING = 'Opening the jars'
-export const EMPTY = { line: 'Fill in the package and the line first.', code: 'Fill in the package and your code first.', have: 'Fill in the version you have first.' }
+export const EMPTY = { line: 'Fill in the package and the line first.', code: 'Paste your code first.', pkg: 'Type the name of the package. We found no import in your code.', have: 'Fill in the version you have first.' }
 export const AGAIN = {
   stopped: 'Stopped while we ran it again to be sure. So we claim nothing yet.',
   network: 'The connection stopped while we ran it again to be sure. So we claim nothing yet.',
@@ -55,7 +55,7 @@ export const typo = msg => {
   return `Your code has a typo${what && `: ${what}`}. We can run plain JavaScript only.`
 }
 export const refusal = ({ problem, what }) => problem === 'line' ? 'Leave the import out. The package is already there as m.'
-  : problem === 'part' ? `${what} is an extra part of the package. We can only run the package itself.`
+  : problem === 'part' ? `We can't load ${what}. Check how it is written.`
     : `This code also needs ${what}. We can run one package at a time.`
 
 const JAR = { bug: 'the bug is alive', ok: 'healthy', ran: 'it ran', none: 'could not run', wait: 'not run yet' }
@@ -75,7 +75,7 @@ const backwards = rows => rows.some((r, i) => i > 0 && r.date && rows[i - 1].dat
 
 const event = (e, v) => ({ born: `Born in ${v}.`, first: `First seen in ${v}.`, back: `Back ${e.sure ? 'in' : 'by'} ${v}.`, gone: `Gone ${e.sure ? 'in' : 'by'} ${v}.` })[e.kind]
 const lives = story => story.events.filter(e => e.kind !== 'gone').length
-const CANNOT = "This line could not run in any release. So we don't know."
+const CANNOT = "This could not run in any release. So we don't know."
 
 function sentence({ story, rows, major }, newest) {
   if (story.end === 'cannot') return CANNOT
@@ -104,20 +104,23 @@ function lived({ story, rows }) {
 
 export const NOTE = {
   by: 'The release before it could not run, so the exact one is not known.',
-  again: 'The line failed more than once. The cause can be a different one each time. “Show me where it changed” tells you more.',
+  again: 'It failed more than once. The cause can be a different one each time. The answers below tell you more.',
   order: 'Some releases came out in another order than their numbers.',
   left: n => n === 1 ? '1 test release was left out.' : `${n} test releases were left out.`,
   random: `${RANDOM} Take out the current date or the random part and run it again.`,
   unseen: 'Print the part you want to compare.',
-  threw: 'Some releases threw an error. If the error is the bug pick “It runs without an error”.'
+  threw: 'Some releases threw an error, so we don\'t know about them.'
 }
 
 export const checked = (total, major, seconds) => `${plural(total, 'release')}${major === null ? '' : ` of ${major}.x`} checked in ${seconds} seconds.`
 
 // Only a major whose end we know is counted.
-function majorsSaid(stories) {
+function majorsSaid(stories, newest) {
   const sure = stories.filter(g => g.story.end !== 'cannot' && g.story.end !== 'lastSeen'), unknown = stories.length - sure.length
   const alive = sure.filter(g => g.story.end === 'alive').length
+  // Only one line ever had it, so its own story says more than a count.
+  const had = sure.filter(g => g.story.end !== 'clean')
+  if (!unknown && !alive && had.length === 1) return sentence(had[0], newest)
   if (unknown && !alive) return `We can't say for ${unknown} of ${plural(stories.length, 'major version')}.`
   return `Alive in ${alive} of ${plural(sure.length, 'major version')}.${unknown ? ` We can't say for ${unknown} more.` : ''}`
 }
@@ -129,16 +132,16 @@ function unfinished(rows) {
 }
 
 // groups: [{ major, rows }] with rows oldest first. left counts the test releases of those majors.
-export function lifeWords({ groups, newest, left, want, seconds }) {
+export function lifeWords({ groups, newest, left, want, seconds, told = false }) {
   const early = unfinished(groups.flatMap(g => g.rows))
   if (early) return { headline: early, lines: [], facts: [], notes: [] }
   const stories = groups.map(g => ({ ...g, story: life(g.rows) }))
   const rows = groups.flatMap(g => g.rows), one = stories.length === 1
   const count = state => rows.filter(r => r.state === state).length
-  const headline = one ? sentence(stories[0], newest) : majorsSaid(stories)
+  const headline = one ? sentence(stories[0], newest) : majorsSaid(stories, newest)
   const facts = [
     one ? lived(stories[0]) : null,
-    `${checked(rows.length, one ? stories[0].major : null, seconds)} ${count('bug')} with the bug, ${count('ok')} healthy, ${count('none')} could not run.`
+    `${checked(rows.length, one ? stories[0].major : null, seconds)} ${count('bug')} with the bug, ${count('ok')} ${told ? 'with another answer' : 'healthy'}, ${count('none')} could not run.`
   ].filter(Boolean)
   const notes = [
     stories.some(g => g.story.events.some(e => (e.kind === 'gone' || e.kind === 'back') && !e.sure)) && NOTE.by,
@@ -240,7 +243,49 @@ export const LINK = {
   hidden: 'This link holds hidden characters, so we did not open it.',
   bad: 'This link is broken.'
 }
-export const AFTER = { issue: 'Copy for the GitHub issue', link: 'Copy the link', picture: 'Download the picture', copied: 'Copied', here: 'Copy it from here' }
+export const NEXT = {
+  update: (first, top, major) => first === top ? `It is gone in ${top}. Update and you are done.` : `It is gone since ${first}. The newest ${major}.x is ${top} and it is healthy.`,
+  clean: (major, top) => `${major}.x never had it. The newest one we ran is ${top}.`,
+  install: 'Copy the install command',
+  alive: v => `It is still there in ${v}, the newest release.`,
+  open: repo => `Open a new issue at ${repo}`,
+  opens: 'GitHub opens with the text filled in. You read it and send it yourself. We copied the text too, in case GitHub shows an empty page.',
+  long: 'The text is too long for a link. We copied it, so paste it there.',
+  look: 'See if somebody filed it already',
+  noRepo: 'npm does not say where this package takes its bugs. Copy the text and file it there.',
+  major: n => `This is the newest release of an older line. The package is at ${n}.x now.`,
+  runMajor: n => `Run it on ${n}.x too`,
+  same: n => `Nothing changes in ${n}.x. The other lines are not checked yet.`,
+  runAll: n => `Run it on all ${n} releases`,
+  which: 'Which answer is the bug?',
+  mark: 'This is the bug',
+  unmark: 'Not the bug',
+  every: n => n === 2 ? 'See both answers' : `See all ${n} answers`
+}
+export const REPAIR = {
+  silent: 'Your code printed nothing.',
+  silentWhy: 'So there is nothing to compare. Add a line at the end with the value you want to see.',
+  print: name => `Print ${name} at the end`,
+  bare: name => `${name} is not defined.`,
+  bareWhy: (name, pkg) => `Your code uses ${name} without an import. Does it come from ${pkg}?`,
+  add: (name, pkg) => `Add import { ${name} } from '${pkg}'`
+}
+export const PASTE = {
+  took: (i, n) => n === 1 ? 'We took the code out of your text.' : `We took piece ${i} of ${n} out of your text.`,
+  other: 'Take the next piece',
+  back: 'Put my text back',
+  noCode: 'We found no code in this text. Paste the code itself.',
+  issue: 'We can\'t read links yet. Open the issue, copy its text and paste it here.',
+  address: 'That is an address and not code. Paste the code itself.',
+  pkg: pkg => `Now paste code that uses ${pkg}.`
+}
+export const title = (story, rows) => {
+  const e = story.events.findLast(e => e.kind !== 'gone')
+  return e.kind !== 'first' && e.sure ? `Works in ${rows[e.i - 1].v}, broken since ${rows[e.i].v}` : `Broken in ${rows[e.i].v} and newer`
+}
+export const ASK = '<!-- Add one sentence about what you expected. -->'
+export const AFTER = { issue: 'Copy as a comment', link: 'Copy the link', picture: 'Download the picture', copied: 'Copied', here: 'Copy it from here' }
+export const fold = (n, from, to) => `Show ${n} more jars, from ${from.split(',')[0]} to ${to.split(',')[0]}`
 export const more = n => `and ${n} more`
 export const lineNumber = (i, said) => `Line ${i + 1}: ${said}`
 

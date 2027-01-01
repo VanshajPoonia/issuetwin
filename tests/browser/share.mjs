@@ -23,7 +23,7 @@ export default async function ({ browser, check }) {
     const { context, page, net, dialogs, errors } = await setup(life(code))
     await page.waitForTimeout(500)
     assert.equal(await text(page, '#life .banner'), SHARED)
-    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeLine'), await page.inputValue('#lifeReleases')], ['jar', code, '1'])
+    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeCode'), await page.inputValue('#lifeReleases')], ['jar', code, '1'])
     assert.equal(await page.locator('main img:not([src="img/beetle.webp"])').count(), 0)
     assert.deepEqual(net.outside(), [])
     await page.goto(HOME + write({ see: 'update', pkg: 'jar', from: '1.0.0', to: '', codes: ['m()', code] }))
@@ -38,7 +38,7 @@ export default async function ({ browser, check }) {
   await check('hidden characters and broken links are refused', async () => {
     const { context, page, net } = await setup(life('m()\u202E'))
     assert.equal(await text(page, '#life .banner'), 'This link holds hidden characters, so we did not open it.')
-    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeLine')], ['', ''])
+    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeCode')], ['', ''])
     await page.goto(`${HOME}#see=life&way=true&pkg=jar@1&code=1`)
     await page.waitForFunction(() => document.querySelector('#life .banner').textContent === 'This link is broken.')
     assert.deepEqual(net.outside(), [])
@@ -49,7 +49,7 @@ export default async function ({ browser, check }) {
     const { context, page } = await setup()
     await run(page, { pkg: 'jar', code: 'm() === true' })
     await settled(page)
-    const issue = page.getByRole('button', { name: 'Copy for the GitHub issue' })
+    const issue = page.getByRole('button', { name: 'Copy as a comment' })
     await issue.click()
     const button = page.locator('#lifeBody .after button').first()
     // The clipboard answers a moment later.
@@ -57,11 +57,11 @@ export default async function ({ browser, check }) {
     const copied = await page.evaluate(() => navigator.clipboard.readText())
     assert.match(copied, /^\*\*Healthy in every 1\.x release\.\*\*\n\n[\s\S]*```js\nm\(\) === true\n```\n\nRun in Chrome \d+, time zone \S+, \d+ \w+ \d{4}\.$/)
     await page.waitForTimeout(1700)
-    assert.equal(await button.textContent(), 'Copy for the GitHub issue')
+    assert.equal(await button.textContent(), 'Copy as a comment')
     await page.getByRole('button', { name: 'Copy the link' }).click()
     const link = await page.evaluate(() => navigator.clipboard.readText())
     const other = await open(context, link.slice(HOME.length))
-    assert.deepEqual([await other.page.inputValue('#lifePkg'), await other.page.inputValue('#lifeLine'), await other.page.inputValue('#lifeReleases')], ['jar', 'm() === true', '1'])
+    assert.deepEqual([await other.page.inputValue('#lifePkg'), await other.page.inputValue('#lifeCode'), await other.page.inputValue('#lifeReleases')], ['jar', 'm() === true', '1'])
     await context.close()
   })
 
@@ -83,7 +83,7 @@ export default async function ({ browser, check }) {
     await page.getByRole('button', { name: 'Copy the link' }).click()
     const area = page.getByLabel('Copy it from here')
     assert.ok(await area.isVisible())
-    assert.ok((await area.inputValue()).startsWith(`${HOME}#see=life&way=true&pkg=jar`))
+    assert.ok((await area.inputValue()).startsWith(`${HOME}#see=life&way=changes&pkg=jar`))
     await context.close()
   })
 
@@ -106,13 +106,12 @@ export default async function ({ browser, check }) {
     await run(page, { pkg: 'jar', code: `m() // ${'x'.repeat(6000)}` })
     await settled(page)
     assert.equal(await page.getByRole('button', { name: 'Copy the link' }).count(), 0)
-    assert.equal(await page.getByRole('button', { name: 'Copy for the GitHub issue' }).count(), 1)
+    assert.equal(await page.getByRole('button', { name: 'Copy as a comment' }).count(), 1)
     await context.close()
   })
 
   await check('an answer that changes by itself cannot be copied or pictured', async () => {
     const { context, page } = await setup()
-    await page.check('input[value="changes"]')
     await page.fill('#lifePkg', 'jar')
     await page.fill('#lifeCode', 'Math.random()')
     await page.click('#lifeGo')
@@ -130,7 +129,7 @@ export default async function ({ browser, check }) {
     await page.goto(HOME + life('m(2)'))
     await page.waitForTimeout(1500)
     assert.equal(await frames(page), 0)
-    assert.deepEqual([await text(page, '#lifeSay'), await text(page, '#lifeBody'), await text(page, '#lifeGo'), await page.inputValue('#lifeLine')], ['', '', 'Run it', 'm(2)'])
+    assert.deepEqual([await text(page, '#lifeSay'), await text(page, '#lifeBody'), await text(page, '#lifeGo'), await page.inputValue('#lifeCode')], ['', '', 'Run it on every release', 'm(2)'])
     await context.close()
   })
 }

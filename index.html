@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://registry.npmjs.org https://cdn.jsdelivr.net; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IssueTwin: when was this bug born?</title>
-<meta name="description" content="Run your code on every release of an npm package and see when a bug was born and when it was gone. Free and right in your browser.">
+<title>IssueTwin: which release broke it?</title>
+<meta name="description" content="Paste code that uses an npm package. See which release broke it and which one fixed it. Free and right in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://issuetwin.pages.dev/">
-<meta property="og:title" content="IssueTwin: when was this bug born?">
-<meta property="og:description" content="Run your code on every release of an npm package and see when a bug was born and when it was gone. Free and right in your browser.">
+<meta property="og:title" content="IssueTwin: which release broke it?">
+<meta property="og:description" content="Paste code that uses an npm package. See which release broke it and which one fixed it. Free and right in your browser.">
 <meta property="og:image" content="https://issuetwin.pages.dev/img/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,61 +25,37 @@
 <header class="top">
   <img class="logo" src="img/word.webp" width="178" height="38" alt="issuetwin">
   <nav>
-    <a href="#see=life" data-see="life">Born when?</a>
+    <a href="#see=life" data-see="life">Find the release</a>
     <a href="#see=update" data-see="update">Update</a>
     <a href="#see=project" data-see="project">My project</a>
   </nav>
 </header>
 <main>
   <section id="life">
-    <h1 tabindex="-1">When was this bug born?</h1>
-    <p class="lead">Run your code on every release of a package, right here in your browser.</p>
+    <h1 tabindex="-1">Which release broke it?</h1>
+    <p class="lead">Paste code that uses an npm package. We run it on every release and show where the answer changes.</p>
     <p class="banner" hidden></p>
     <form id="lifeForm" novalidate>
-      <fieldset>
-        <legend class="sr">Way to look</legend>
-        <label><input type="radio" name="lifeWay" value="true" checked>I know what should be true</label>
-        <label><input type="radio" name="lifeWay" value="changes">Show me where it changed</label>
-      </fieldset>
-      <div class="examples" role="group" aria-labelledby="tryTrue" data-way="true">
-        <p id="tryTrue">Try a real one</p>
-        <button type="button" class="quiet" data-example="key">lodash: a key that changes every object</button>
-        <button type="button" class="quiet" data-example="flag">minimist: a flag that changes every object</button>
-        <button type="button" class="quiet" data-example="month">dayjs: one month after 31 January</button>
-      </div>
-      <div class="examples" role="group" aria-labelledby="tryChanges" data-way="changes" hidden>
-        <p id="tryChanges">Try a real one</p>
-        <button type="button" class="quiet" data-example="dot">lodash: a dot in a name</button>
-        <button type="button" class="quiet" data-example="id">zod: the second check fails</button>
+      <div class="field">
+        <label for="lifeCode">Your code or the whole issue</label>
+        <textarea id="lifeCode" rows="6" autocapitalize="off" spellcheck="false" aria-describedby="lifeHelp" placeholder="import { pick } from 'lodash'"></textarea>
+        <span class="help" id="lifeHelp">Paste it as it is, with its imports.</span>
+        <div class="took" id="lifeTook" role="status"></div>
       </div>
       <div class="pair">
         <label class="field">Package<input id="lifePkg" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        <label class="field">Releases<select id="lifeReleases"><option value="newest">Newest major version</option><option value="all">All releases</option></select></label>
-      </div>
-      <div class="field" data-way="true">
-        <label for="lifeLine">This should be true</label>
-        <textarea id="lifeLine" rows="1" autocapitalize="off" spellcheck="false" aria-describedby="lifeLineHelp"></textarea>
-        <span class="help" id="lifeLineHelp">Call the package m. For example m('1h') === 3600000</span>
-      </div>
-      <label class="field" data-way="true">What should happen?<select id="lifeWant">
-        <option value="true">It gives true</option>
-        <option value="throws">It throws an error</option>
-        <option value="runs">It runs without an error</option>
-      </select></label>
-      <div class="field" data-way="changes" hidden>
-        <label for="lifeCode">Your code</label>
-        <textarea id="lifeCode" rows="4" autocapitalize="off" spellcheck="false" aria-describedby="lifeCodeHelp"></textarea>
-        <span class="help" id="lifeCodeHelp">Paste it as it is. We compare what it prints and the last value.</span>
+        <label class="field">Releases<select id="lifeReleases"><option value="newest">Newest major</option><option value="all">All releases</option></select></label>
       </div>
     </form>
-    <div class="bar"><p class="need" role="alert" id="lifeNeed"></p><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it</button></div>
+    <div class="bar"><p class="need" role="alert" id="lifeNeed"></p><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it on every release</button></div>
+    <p class="try" id="lifeTry">No bug at hand? Try <button type="button" class="quiet" data-example="dot">a dot in lodash</button><button type="button" class="quiet" data-example="month">a month in dayjs</button><button type="button" class="quiet" data-example="id">a second check in zod</button></p>
     <div class="shelf">
       <div class="results">
         <p class="say" role="status" id="lifeSay"></p>
         <div class="results" id="lifeBody"></div>
       </div>
-      <p class="key" id="lifeKey" hidden>A beetle means the line failed. An empty jar is healthy. A dashed jar could not run, so we don't know.</p>
-      <p class="key" id="changeKey" hidden>Jars with the same letter gave the same answer. We don't say which one is right.</p>
+      <p class="key" id="lifeKey" hidden>A beetle means the bug is there. An empty jar is healthy. A dashed jar could not run, so we don't know.</p>
+      <p class="key" id="changeKey" hidden>Jars with the same letter gave the same answer.</p>
       <div class="sample" id="lifeSample"></div>
     </div>
   </section>

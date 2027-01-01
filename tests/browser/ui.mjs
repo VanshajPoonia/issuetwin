@@ -8,7 +8,7 @@ const ALLOWED = /^(http:\/\/127\.0\.0\.1:8940|https:\/\/registry\.npmjs\.org|htt
 const LOCK = JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/lodash': { version: '4.17.15' }, 'node_modules/minimist': { version: '1.2.8' }, 'node_modules/dayjs': { version: '1.5.20' } } })
 
 const PARTS = {
-  life: { button: '#lifeGo', go: async page => page.click('[data-example="key"]') },
+  life: { button: '#lifeGo', go: async page => { await page.fill('#lifePkg', 'lodash'); await page.fill('#lifeCode', "m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1") } },
   update: {
     button: '#updateGo',
     go: async page => {
@@ -98,10 +98,10 @@ export default async function ({ browser, check }) {
         await settled(page, part.button)
         const ratio = await look('after')
         if (size === 'phone') {
-          // The button is drawn under the results, so Tab reaches it after them.
+          // The button is drawn under the results, so Tab reaches it after them. In part 1 it stands above them, so the footer comes next.
           await page.locator(`#${name} .results button`).last().focus()
           await page.keyboard.press('Tab')
-          assert.equal(await page.evaluate(() => document.activeElement.className), 'main', `${name}: Tab order does not follow the screen`)
+          assert.equal(await page.evaluate(() => document.activeElement.className), name === 'life' ? '' : 'main', `${name}: Tab order does not follow the screen`)
         }
         notes.push(`${name} "${await text(page, `#${name}Say`)}" lowest contrast ${ratio.toFixed(1)}`)
       }
@@ -161,17 +161,15 @@ export default async function ({ browser, check }) {
       return said
     }
 
-    await tab(/^Born when\?$/)
+    await tab(/^Find the release$/)
     await page.keyboard.press('Enter')
-    await page.waitForFunction(() => document.activeElement.textContent === 'When was this bug born?')
-    await tab(/^lodash: a key that changes every object$/)
+    await page.waitForFunction(() => document.activeElement.textContent === 'Which release broke it?')
+    await tab(/^lifeCode$/)
+    await page.keyboard.type("import { pick } from 'lodash'")
     await page.keyboard.press('Enter')
-    await tab(/^Run it$/)
+    await page.keyboard.type('pick()')
+    await tab(/^Run it on every release$/)
     const life = await runStopRunCopy('life')
-    await tab(/^I know what should be true|^INPUT$/, 'Shift+Tab')
-    await page.keyboard.press('ArrowDown')
-    assert.equal(await page.evaluate(() => document.querySelector('[name="lifeWay"]:checked').value), 'changes')
-
     await tab(/^Update$/, 'Shift+Tab')
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.activeElement.textContent === 'Will this update break me?')
@@ -196,7 +194,7 @@ export default async function ({ browser, check }) {
     await tab(/^The report$/)
     await tab(/^Run it here$/)
     await page.keyboard.press('Enter')
-    await page.waitForFunction(() => document.activeElement.textContent === 'When was this bug born?')
+    await page.waitForFunction(() => document.activeElement.textContent === 'Which release broke it?')
     assert.deepEqual(errors, [])
     await context.close()
     return `${life} | ${update}`
@@ -207,7 +205,7 @@ export default async function ({ browser, check }) {
     for (const reducedMotion of ['reduce', 'no-preference']) {
       const { context, page } = await slowly({ reducedMotion })
       await page.fill('#lifePkg', 'lodash')
-      await page.fill('#lifeLine', 'm()')
+      await page.fill('#lifeCode', 'm()')
       await page.click('#lifeGo')
       const moving = new Set()
       for (let i = 0; i < 30; i++) {
@@ -218,6 +216,8 @@ export default async function ({ browser, check }) {
       await context.close()
     }
     assert.deepEqual(seen.reduce, [])
+    // A colour that fades on a button is no movement.
+    seen['no-preference'] = seen['no-preference'].filter(a => !/^\["CSSTransition".*\["(?:backgroundColor|boxShadow)"\]\]$/.test(a))
     assert.deepEqual(seen['no-preference'], [JSON.stringify(['drop', 200, 'IMG', ['opacity', 'transform']])])
     return seen['no-preference'].join()
   })

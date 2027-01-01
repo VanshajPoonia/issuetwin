@@ -1,42 +1,22 @@
-// Part 1: one line, or a piece of code, on every release of one package.
+// Part 1: a piece of code on every release of one package.
 import { load, majors } from './registry.js'
 import { prepare } from './imports.js'
 import { parse } from './versions.js'
-import { doubtful } from './story.js'
+import { answer, doubtful, life } from './story.js'
+import { auto, mark, next } from './verdict.js'
+import { readPaste, best, packageName } from './paste.js'
+import { digest } from './link.js'
+import { EXAMPLES } from './examples.js'
+import { repair, nextStep } from './step.js'
 import * as words from './words.js'
-import { el, grow, jar, paint, jarList, arrange, notes, reasons, inBox, recheck, reveal, mainButton, after } from './ui.js'
-
-const EXAMPLES = {
-  key: { pkg: 'lodash', major: '4', code: "(m.zipObjectDeep(['__proto__.jar'],[1]), ({}).jar) === undefined" },
-  flag: { pkg: 'minimist', major: 'all', code: "(m(['--__proto__.jar','1']), ({}).jar) === undefined" },
-  month: { pkg: 'dayjs', major: '1', code: "m('2020-01-31').add(1,'month').format('YYYY-MM-DD') === '2020-02-29'" },
-  dot: { way: 'changes', pkg: 'lodash', major: '4', code: "JSON.stringify(m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b'))" },
-  id: {
-    way: 'changes', pkg: 'zod', major: '1', code: `const z = require('zod');
-
-const schema = z.object({ uuid: z.string().email() });
-try {
-  schema.parse({ uuid: 'foo@example.com' });
-  schema.parse({ uuid: 'foo@example.com' });
-} catch(err) {
-  console.log('[EMAIL] This should not happen', err);
-}
-
-const schemaUUID = z.object({ uuid: z.string().uuid() });
-try {
-  schemaUUID.parse({ uuid: '1a657d0c-b676-4bbf-9d18-d9ecb8547d8d' });
-  schemaUUID.parse({ uuid: '1a657d0c-b676-4bbf-9d18-d9ecb8547d8d' });
-} catch(err) {
-  console.log('[UUID] This should not happen', err);
-}`
-  }
-}
+import { el, grow, jar, paint, jarList, shelf, arrange, notes, reasons, inBox, recheck, reveal, mainButton, after } from './ui.js'
 
 const $ = id => document.getElementById(id)
-const form = $('lifeForm'), pkg = $('lifePkg'), releases = $('lifeReleases'), line = $('lifeLine'), code = $('lifeCode'), want = $('lifeWant')
-const say = $('lifeSay'), body = $('lifeBody'), need = $('lifeNeed')
-const KEYS = { true: $('lifeKey'), changes: $('changeKey') }
-let resume = null
+const form = $('lifeForm'), pkg = $('lifePkg'), releases = $('lifeReleases'), code = $('lifeCode'), took = $('lifeTook')
+const say = $('lifeSay'), body = $('lifeBody'), need = $('lifeNeed'), section = $('life')
+const KEYS = { life: $('lifeKey'), changes: $('changeKey') }
+// want: only an old link still asks for a throw. sent: the answers a link calls the bug.
+let resume = null, want = 'true', sent = []
 
 const majorOf = row => parse(row.v).nums[0]
 
@@ -52,49 +32,72 @@ function offer(rows) {
   releases.value = [...releases.options].some(o => o.value === keep) ? keep : 'newest'
 }
 
-const way = () => form.elements.lifeWay.value
-
-function chooseWay(value) {
-  form.elements.lifeWay.value = value
-  for (const node of form.querySelectorAll('[data-way]')) node.hidden = node.dataset.way !== value
-}
-
 function forget() {
   resume = null
   button.reset()
 }
 
-function clear() {
-  forget()
+function empty() {
+  section.toggleAttribute('data-done', false)
   say.textContent = need.textContent = ''
   body.replaceChildren()
 }
 
 export const fromLink = ({ codes, ...state }) => fill({ ...state, code: codes[0] })
 
-export function fill({ way: how = 'true', pkg: name, major = 'newest', code: source, want: should = 'true' }) {
-  clear()
-  chooseWay(how)
+export function fill({ pkg: name, major = 'newest', code: source, want: should = 'true', bug = [] }) {
+  forget()
+  empty()
+  took.replaceChildren()
   pkg.value = name
   releases.length = 2
   choose(String(major))
-  const area = how === 'changes' ? code : line
-  area.value = source
-  want.value = should
-  grow(area)
+  code.value = source
+  want = should
+  sent = bug
+  grow(code)
+}
+
+// What the code imports always wins over the name in the field.
+function name(pkgs) {
+  if (!pkgs.length || pkgs.includes(pkg.value.trim())) return
+  pkg.value = pkgs[0]
+  pkg.dispatchEvent(new Event('change'))
+}
+
+// Typing only finds the package. A paste can also be a whole issue or an address.
+function understand(pasted) {
+  const text = code.value, found = readPaste(text)
+  took.replaceChildren()
+  if (pasted && found.pkg) { name([found.pkg]); code.value = ''; took.textContent = words.PASTE.pkg(found.pkg); return }
+  if (!found.pieces) return
+  const { pieces } = found
+  if (pieces[0].code === text.trim()) return name(pieces[0].pkgs)
+  if (!pasted) return
+  const quiet = (label, onclick) => el('button', { type: 'button', className: 'quiet', onclick }, label)
+  const take = at => {
+    code.value = pieces[at].code
+    grow(code)
+    name(pieces[at].pkgs)
+    took.replaceChildren(words.PASTE.took(at + 1, pieces.length),
+      ...pieces.length > 1 ? [quiet(words.PASTE.other, () => { forget(); empty(); take((at + 1) % pieces.length) })] : [],
+      quiet(words.PASTE.back, () => { forget(); empty(); code.value = text; took.replaceChildren(); grow(code); code.focus() }))
+  }
+  take(best(pieces, pkg.value.trim() || null))
 }
 
 // Reads the form and asks npm which releases there are.
 async function ready(signal) {
-  const how = way(), area = how === 'changes' ? code : line
-  const name = pkg.value.trim(), source = area.value.trim()
-  body.replaceChildren()
-  say.textContent = need.textContent = ''
+  empty()
+  pkg.value = packageName(pkg.value)
+  const name = pkg.value, source = code.value.trim(), read = readPaste(source)
+  if (read.problem && read.problem !== 'empty') { say.textContent = words.PASTE[read.problem]; return }
+  if (read.issue) { say.textContent = words.PASTE.issue; return }
   if (!name || !source) {
-    need.textContent = how === 'true' ? words.EMPTY.line : words.EMPTY.code
-    return (name ? area : pkg).focus()
+    need.textContent = source ? words.EMPTY.pkg : words.EMPTY.code
+    return (source ? pkg : code).focus()
   }
-  const made = prepare(source, name, how === 'true')
+  const made = prepare(source, name, want !== 'true')
   if (made.problem) { say.textContent = words.refusal(made); return }
   say.textContent = words.RUNNING
   reveal(say)
@@ -112,60 +115,97 @@ async function ready(signal) {
   const rows = found.rows.filter(r => picked.includes(majorOf(r)))
     .map(r => ({ ...r, state: r.gone ? 'none' : 'wait', why: r.gone ? words.REASON.gone : '' }))
   const groups = picked.map(major => ({ major, rows: rows.filter(r => majorOf(r) === major) }))
-  return { way: how, pkg: name, code: made.code, parts: made.parts, source, want: want.value, all: wanted === 'all', newest, groups, rows, left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0 }
+  return {
+    pkg: name, repo: found.repo, code: made.code, parts: made.parts, source, want, sent, groups, rows, newest, all: wanted === 'all', every: found.rows.length,
+    left: found.left.filter(r => picked.includes(majorOf(r))).length, ms: 0
+  }
 }
 
-// The link names the major that was run, so it says the same thing next year.
-const share = job => ({ see: 'life', way: job.way, pkg: job.pkg, major: job.all ? 'all' : String(job.groups[0].major), want: job.want, codes: [job.source] })
-const afterResult = (job, found, extra) => after({
-  share: share(job),
-  report: { headline: found.headline, lines: found.lines, facts: found.facts, code: job.source, ...extra },
-  picture: { headline: found.headline, pkg: job.pkg, code: job.source, jars: job.rows.map((r, i) => ({ state: r.state, letter: found.letters?.[i] })) }
-})
+const reuse = (job, state) => { fill({ pkg: job.pkg, major: job.all ? 'all' : String(job.groups.at(-1).major), code: job.source, want: job.want, ...state }); button.start() }
 
-function showChanges(job, lists, jars) {
-  const found = words.changeWords({ groups: job.groups, left: job.left, seconds: (job.ms / 1000).toFixed(1) })
-  say.textContent = found.headline
-  job.rows.forEach((r, i) => paint(jars.get(r), r, found.letters[i]))
-  const answers = list => el('ol', { className: 'answers' }, ...list.map(part => el('li', {},
-    part.title ? el('strong', {}, part.title) : null, part.between ? el('p', {}, part.between) : null, el('pre', {}, part.out), part.cut ? el('p', {}, words.CUT) : null)))
-  const groups = lists.flatMap((list, i) => [found.lines[i] ? el('p', {}, found.lines[i]) : null, list, answers(found.parts[i])])
-  const buttons = afterResult(job, found, { parts: found.parts.flat(), notes: found.notes })
-  const lettered = found.letters.some(Boolean)
-  arrange(body, [...found.facts.map(f => el('p', {}, f)), notes(found.notes), ...groups, lettered ? KEYS.changes : null, reasons(job.rows), buttons])
+// Draws the finished run. bad holds the answers that are the bug, or null when nobody said so yet.
+function show(job, bad, said) {
+  const marked = job.groups.map(g => ({ ...g, rows: bad ? mark(g.rows, bad) : g.rows })), rows = marked.flatMap(g => g.rows)
+  const seconds = (job.ms / 1000).toFixed(1), plain = job.want !== 'true'
+  const told = words.changeWords({ groups: job.groups, left: job.left, seconds })
+  const fix = plain ? null : repair(job, text => reuse(job, { code: text }))
+  const lives = bad !== null || plain
+  const found = lives ? words.lifeWords({ groups: marked, newest: job.newest, left: job.left, want: job.want, seconds, told: said }) : told
+  if (lives && rows.some(r => r.unseen && r.state === 'bug')) found.notes.unshift(words.NOTE.unseen)
+  say.textContent = fix?.headline ?? found.headline
+  const jars = rows.map((r, i) => { const li = jar(r); if (!lives) paint(li, r, told.letters[i]); return li })
+  const kindOf = rows.map((r, i) => lives ? r.state : told.letters[i])
+  let at = 0
+  const shelves = marked.flatMap((g, i) => [found.lines[i] ? el('p', {}, found.lines[i]) : null, shelf(jars.slice(at, at + g.rows.length), kindOf.slice(at, at += g.rows.length))])
+
+  // Every different answer once, with the press that calls it the bug.
+  const kinds = new Map()
+  for (const part of told.parts.flat()) kinds.has(part.key) ? kinds.get(part.key).push(part) : kinds.set(part.key, [part])
+  const press = key => {
+    const now = new Set(said ? bad : [])
+    bad?.has(key) ? now.delete(key) : now.add(key)
+    // Taking back what false said by itself leaves the question open.
+    show(job, now.size ? now : said ? auto(job.rows) : null, now.size > 0)
+    section.querySelector('.say').scrollIntoView({ block: 'nearest' })
+    body.querySelector(`[data-answer="${digest(key)}"]`)?.focus()
+  }
+  const cards = el('ol', { className: 'answers' }, ...[...kinds].map(([key, parts]) => {
+    const on = Boolean(bad?.has(key)), choice = el('button', { type: 'button', className: on ? 'quiet' : '' }, on ? words.NEXT.unmark : words.NEXT.mark)
+    choice.dataset.answer = digest(key)
+    choice.setAttribute('aria-pressed', String(on))
+    choice.onclick = () => press(key)
+    return el('li', {}, el('strong', {}, merged(parts)), ...parts.filter(p => p.between).map(p => el('p', {}, p.between)), el('pre', {}, parts[0].out), parts[0].cut ? el('p', {}, words.CUT) : null, kinds.size > 1 ? choice : null)
+  }))
+  const answers = plain || fix || !kinds.size ? null : lives ? kinds.size > 1 && el('details', { open: said }, el('summary', {}, words.NEXT.every(kinds.size)), cards) : el('div', { className: 'results' }, kinds.size > 1 ? el('p', { className: 'ask' }, words.NEXT.which) : null, cards)
+
+  const same = lives ? marked.every(g => life(g.rows).end === 'clean') : kinds.size === 1
+  const step = same && !job.all && job.every > job.rows.length ? { kind: 'older' } : lives ? next(marked, job.newest) : { kind: 'none' }
+  const bug = said ? [...bad].map(digest) : []
+  const shared = { see: 'life', way: plain ? 'true' : 'changes', pkg: job.pkg, major: job.all ? 'all' : String(job.groups[0].major), want: job.want, codes: [job.source], bug }
+  const report = { headline: found.headline, lines: found.lines, parts: lives ? sides(marked, bad) : told.parts.flat(), facts: found.facts, notes: found.notes.filter(n => n !== words.NOTE.unseen), code: job.source }
+  const picture = { headline: found.headline, pkg: job.pkg, code: job.source, jars: rows.map((r, i) => ({ state: r.state, letter: lives ? '' : told.letters[i] })) }
+  const tools = after({ share: shared, report, picture })
+  const act = fix ? fix.node : nextStep(step, { job, marked, report, tools, story: lives ? life(marked.at(-1).rows) : null, run: major => reuse(job, { major, bug }) })
+  section.toggleAttribute('data-done', true)
+  const key = fix ? null : lives ? KEYS.life : told.letters.some(Boolean) ? KEYS.changes : null
+  for (const k of Object.values(KEYS)) k.hidden = k !== key
+  arrange(body, [...found.facts.map(f => el('p', {}, f)), fix ? null : act, fix?.node, notes(found.notes), lives ? null : answers, ...shelves, key, reasons(rows), lives ? answers : null, fix ? null : tools.node])
 }
 
-function show(job, lists) {
-  const found = words.lifeWords({ groups: job.groups, newest: job.newest, left: job.left, want: job.want, seconds: (job.ms / 1000).toFixed(1) })
-  say.textContent = found.headline
-  const parts = [...found.facts.map(f => el('p', {}, f)), notes(found.notes)].filter(Boolean)
-  const jars = lists.flatMap((list, i) => found.lines[i] ? [el('p', {}, found.lines[i]), list] : [list])
-  const buttons = afterResult(job, found, { notes: found.notes })
-  arrange(body, [...found.lines.length ? [...jars, ...parts] : [...parts, ...jars], KEYS.true, reasons(job.rows), buttons])
+// For the report: what the last healthy release printed and what the first bad one printed.
+function sides(groups, bad) {
+  if (!bad) return []
+  const rows = groups.at(-1).rows, story = life(rows), start = story.events.findLast(e => e.kind !== 'gone')
+  if (!start) return []
+  const good = rows.slice(0, start.i).findLast(r => r.state === 'ok') ?? rows.find(r => r.state === 'ok')
+  return [good, rows[start.i]].filter(Boolean).map(r => ({ title: `${r.v} gives`, out: r.out, cut: r.cut }))
 }
+
+// 'D. 1.9.1 to 1.11.17, 25 releases' and the same letter in two other lines read as one title.
+const merged = parts => [parts[0].title, ...parts.slice(1).map(p => p.title.replace(/^\S+ /, ''))].join(' and ')
 
 // The second run did not bear the first one out, so there is no story and nothing to copy.
 function showUnsure(job, lists, headline, said = []) {
   say.textContent = headline
-  arrange(body, [notes(said), ...lists, job.way === 'true' ? KEYS.true : null, reasons(job.rows)])
+  arrange(body, [notes(said), ...lists, reasons(job.rows)])
 }
 
 async function run(signal) {
   const job = resume ?? await ready(signal)
   if (!job || signal.reason === 'replaced') return
   resume = null
-  const { rows } = job, key = KEYS[job.way]
+  const { rows } = job
   const jars = new Map(rows.map(r => [r, jar(r)]))
   const lists = job.groups.map(g => jarList(g.rows.map(r => jars.get(r))))
   const bar = el('progress', { max: rows.length, value: 0, ariaLabel: words.RUNNING }), count = el('p')
-  key.hidden = false
+  for (const key of Object.values(KEYS)) key.hidden = true
   say.textContent = words.RUNNING
-  body.replaceChildren(...[words.many(rows.length) && el('p', {}, words.many(rows.length))].filter(Boolean), bar, count, ...lists, key)
+  body.replaceChildren(...[words.many(rows.length) && el('p', {}, words.many(rows.length))].filter(Boolean), bar, count, ...lists)
   reveal(say)
 
   let done = 0
-  const started = performance.now()
-  const box = { pkg: job.pkg, kind: job.way === 'changes' ? 'code' : 'line', code: job.code, parts: job.parts, want: job.want }
+  const started = performance.now(), plain = job.want !== 'true'
+  const box = { pkg: job.pkg, kind: plain ? 'line' : 'code', code: job.code, parts: job.parts, want: job.want }
   let end = await inBox({
     ...box, rows,
     onRow: (i, result) => { Object.assign(rows[i], result); paint(jars.get(rows[i]), rows[i]) },
@@ -180,13 +220,14 @@ async function run(signal) {
   if (end.end === 'done') {
     if (end.differs) return showUnsure(job, lists, words.RANDOM, [words.NOTE.random])
     if (end.unsure) return showUnsure(job, lists, end.unsure)
-    return job.way === 'true' ? show(job, lists) : showChanges(job, lists, jars)
+    const told = new Set(rows.map(answer).filter(a => a !== null && job.sent.includes(digest(a))))
+    return show(job, told.size ? told : plain ? null : auto(rows), told.size > 0)
   }
   if (end.end === 'typo') { say.textContent = words.typo(end.msg); body.replaceChildren(); return }
   say.textContent = (again ? words.unsure : words.partial)(end.end, end.why, done, rows.length)
   if (end.why === 'noBox' && !again) { body.replaceChildren(); return }
   resume = job
-  arrange(body, [...lists, key])
+  arrange(body, lists)
   return words.BUTTON.rest
 }
 
@@ -196,26 +237,27 @@ export const stop = button.stop
 form.addEventListener('input', e => {
   forget()
   need.textContent = ''
-  if (e.target.tagName === 'TEXTAREA') grow(e.target)
-  if (e.target.name !== 'lifeWay') return
-  stop('replaced')
-  chooseWay(way())
-  say.textContent = ''
-  body.replaceChildren()
+  if (e.target !== code) return
+  want = 'true'
+  sent = []
+  grow(code)
+  understand(e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop')
 })
-form.addEventListener('click', e => {
+section.addEventListener('click', e => {
   const example = EXAMPLES[e.target.dataset.example]
   if (!example) return
-  stop('replaced')
   fill(example)
+  button.start()
 })
 pkg.addEventListener('change', async () => {
-  const name = pkg.value.trim(), keep = releases.value
+  pkg.value = packageName(pkg.value)
+  const name = pkg.value, keep = releases.value
   releases.length = 2
   releases.value = keep === 'all' ? 'all' : 'newest'
+  if (!name) return
   try {
     const found = await load(name)
-    if (pkg.value.trim() === name) offer(found.rows)
+    if (pkg.value === name) offer(found.rows)
   } catch (e) {
     if (!words.ERROR[e.code]) throw e // the button says why when it is pressed
   }

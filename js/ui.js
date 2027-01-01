@@ -3,7 +3,7 @@ import { startRun } from './engine.js'
 import { write } from './link.js'
 import { answer } from './story.js'
 import { draw } from './picture.js'
-import { AFTER, AGAIN, BUTTON, REASON, jarText, couldNot, issueText, runOn } from './words.js'
+import { AFTER, AGAIN, BUTTON, REASON, jarText, couldNot, fold, issueText, runOn } from './words.js'
 
 export function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props)
@@ -35,6 +35,20 @@ export function paint(li, row, letter) {
 
 export const jarList = items => el('ol', { className: 'jars' }, ...items)
 
+// A long row of equal jars folds into one step. Pressing it shows them all.
+export function shelf(jars, kinds) {
+  const shown = []
+  for (let i = 0, end; i < jars.length; i = end) {
+    for (end = i; end < jars.length && kinds[end] === kinds[i];) end++
+    const row = jars.slice(i, end), middle = row.length > 8 ? row.slice(3, -3) : []
+    if (!middle.length) { shown.push(...row); continue }
+    const more = el('button', { type: 'button', ariaLabel: fold(middle.length, middle[0].title, middle.at(-1).title) }, `+${middle.length}`), li = el('li', { className: 'fold' }, more)
+    more.onclick = () => { li.replaceWith(...middle); middle[0].tabIndex = -1; middle[0].focus() }
+    shown.push(...row.slice(0, 3), li, ...row.slice(-3))
+  }
+  return jarList(shown)
+}
+
 // Lays nodes out without taking out the ones already in place, so no beetle drops twice.
 export function arrange(parent, nodes) {
   const wanted = nodes.filter(Boolean)
@@ -48,7 +62,7 @@ export const notes = list => list.length ? el('ul', { className: 'notes' }, ...l
 export function reasons(rows) {
   const by = new Map(), unknown = rows.filter(r => r.state === 'none')
   for (const r of unknown) by.set(r.why, [...by.get(r.why) ?? [], r.v])
-  return unknown.length ? el('details', {}, el('summary', {}, couldNot(unknown.length)), el('ul', {}, ...[...by].map(([why, list]) => el('li', {}, `${why}: ${list.join(', ')}`)))) : null
+  return unknown.length ? el('details', { open: unknown.length === rows.length }, el('summary', {}, couldNot(unknown.length)), el('ul', {}, ...[...by].map(([why, list]) => el('li', {}, `${why}: ${list.join(', ')}`)))) : null
 }
 
 export function inBox(job, signal) {
@@ -81,17 +95,8 @@ export function reveal(node) {
 // One button starts and stops. It never turns off, so focus stays on it.
 export function mainButton(form, button, say, run) {
   const idle = button.textContent, section = button.closest('section')
-  let active = null, since = 0
-  form.addEventListener('submit', async e => {
-    e.preventDefault()
-    if (active) {
-      if (performance.now() - since > 400) active.abort()
-      return
-    }
-    const mine = active = new AbortController()
-    since = performance.now()
-    button.textContent = BUTTON.stop
-    section.toggleAttribute('data-busy', true)
+  let active = null, since = 0, current = Promise.resolve()
+  async function go(mine) {
     let label
     try {
       label = await run(mine.signal)
@@ -103,8 +108,27 @@ export function mainButton(form, button, say, run) {
         if (mine.signal.reason !== 'replaced' && say.textContent) reveal(say)
       }
     }
+  }
+  form.addEventListener('submit', e => {
+    e.preventDefault()
+    if (active) {
+      if (performance.now() - since > 400) active.abort()
+      return
+    }
+    active = new AbortController()
+    since = performance.now()
+    button.textContent = BUTTON.stop
+    section.toggleAttribute('data-done', false)
+    section.toggleAttribute('data-busy', true)
+    current = go(active)
   })
   return {
+    // A button on the page that runs something itself. What still runs is dropped first.
+    async start() {
+      active?.abort('replaced')
+      await current
+      form.requestSubmit()
+    },
     stop: reason => active?.abort(reason),
     reset: () => { if (!active) button.textContent = idle }
   }
@@ -118,8 +142,8 @@ export function after({ share, report, picture, copy = true }) {
   const area = el('textarea', { readOnly: true, rows: 6, className: 'paste' })
   const fallback = el('label', { className: 'field', hidden: true }, AFTER.here, area)
 
-  function copies(label, text) {
-    const button = el('button', { type: 'button' }, label)
+  function copies(label, text, className = '') {
+    const button = el('button', { type: 'button', className }, label)
     let timer
     button.onclick = async () => {
       try {
@@ -138,18 +162,15 @@ export function after({ share, report, picture, copy = true }) {
     return button
   }
 
-  const issue = () => issueText({
-    ...report,
-    run: runOn(navigator.userAgent, Intl.DateTimeFormat().resolvedOptions().timeZone, new Date()),
-    link: LOCAL.includes(location.hostname) ? null : url
-  })
+  const run = runOn(navigator.userAgent, Intl.DateTimeFormat().resolvedOptions().timeZone, new Date()), link = LOCAL.includes(location.hostname) ? null : url
+  const issue = () => issueText({ ...report, run, link })
   const download = el('button', { type: 'button' }, AFTER.picture)
   download.onclick = async () => {
     const href = URL.createObjectURL(await draw(picture))
     el('a', { href, download: `issuetwin-${share.pkg.replace(/^@/, '').replace('/', '_')}.png` }).click()
     setTimeout(() => URL.revokeObjectURL(href), 10000)
   }
-  return el('div', { className: 'results' },
+  return { copies, run, link, node: el('div', { className: 'results' },
     el('div', { className: 'after' }, copy ? copies(AFTER.issue, issue) : null, url ? copies(AFTER.link, () => url) : null, copy ? download : null),
-    fallback)
+    fallback) }
 }

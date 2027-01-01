@@ -62,13 +62,12 @@ export default async function ({ browser, check }) {
 
   await check('where it changed: an answer that differs the second time', async () => {
     const { context, page, asked } = await setup((n, time) => n === 1 && time > 1 ? 9 : n < 2 ? 1 : 2)
-    await page.check('input[value="changes"]')
     await page.fill('#lifePkg', 'jar')
     await page.fill('#lifeCode', 'm.v')
     await page.click('#lifeGo')
     await settled(page)
     assert.equal(await text(page, '#lifeSay'), RANDOM)
-    assert.deepEqual(asked(), ['1.0.1', '1.0.2', '1.0.4'])
+    assert.deepEqual(asked(), ['1.0.0', '1.0.1', '1.0.2', '1.0.4'])
     await noCopy(page, '#lifeBody')
     assert.equal(await page.locator('#lifeBody pre').count(), 0)
     await context.close()
@@ -76,7 +75,6 @@ export default async function ({ browser, check }) {
 
   await check('long outputs that differ get two letters and say they are longer', async () => {
     const { context, page } = await setup(n => n)
-    await page.check('input[value="changes"]')
     await page.fill('#lifePkg', 'jar')
     await page.fill('#lifeCode', "'x'.repeat(5000) + (m.v > 2)")
     await page.click('#lifeGo')
@@ -111,7 +109,6 @@ export default async function ({ browser, check }) {
 
   await check('every way to import the package works, and a line may end in a semicolon', async () => {
     const { context, page } = await setup(n => n, 2)
-    await page.check('input[value="changes"]')
     await page.fill('#lifePkg', 'jar')
     for (const source of ["import m from 'jar'\nm.v", "import * as m from 'jar'\nm.v", "const m = require('jar')\nm.v"]) {
       await page.fill('#lifeCode', source)
@@ -119,15 +116,10 @@ export default async function ({ browser, check }) {
       await settled(page)
       assert.deepEqual(await page.locator('#lifeBody pre').allTextContents(), ['0', '1'], source)
     }
-    await page.check('input[value="true"]')
-    await page.fill('#lifeLine', 'm.v >= 0;')
+    await page.fill('#lifeCode', 'm.v >= 0;')
     await page.click('#lifeGo')
     await settled(page)
     assert.equal(await text(page, '#lifeSay'), 'Healthy in every 1.x release.')
-    await page.fill('#lifeLine', "import m from 'jar'; m.v")
-    await page.click('#lifeGo')
-    await settled(page)
-    assert.equal(await text(page, '#lifeSay'), 'Leave the import out. The package is already there as m.')
     await context.close()
   })
 
@@ -206,7 +198,6 @@ export default async function ({ browser, check }) {
 
   await check('a value we cannot see into is not called the same', async () => {
     const { context, page } = await setup(n => n)
-    await page.check('input[value="changes"]')
     await page.fill('#lifePkg', 'jar')
     await page.fill('#lifeCode', 'new (class Box { #v = m.v })()')
     await page.click('#lifeGo')

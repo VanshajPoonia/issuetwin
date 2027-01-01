@@ -8,7 +8,7 @@ export function meta(versions, extra = {}) {
   return { 'dist-tags': { latest: versions.at(-1) }, versions: list, time, ...extra }
 }
 
-// packages: { name: npm answer }. release(pkg, v, route) returns a module source, a response or null to hang up.
+// packages: { name: npm answer }. release(pkg, v, route, part) returns a module source, a response or null to hang up.
 export async function fake(context, { packages, release }) {
   const seen = []
   await context.route('**/*', async route => {
@@ -19,9 +19,9 @@ export async function fake(context, { packages, release }) {
       const found = packages[decodeURIComponent(url.pathname.slice(1))]
       return route.fulfill({ status: found ? 200 : 404, headers: CORS, contentType: 'application/json', body: JSON.stringify(found ?? { error: 'Not found' }) })
     }
-    const at = /^\/npm\/(.+)@([^@/]+)\/\+esm$/.exec(url.pathname)
+    const at = /^\/npm\/((?:@[^/]+\/)?[^@/]+)@([^@/]+)\/(?:(.+)\/)?\+esm$/.exec(url.pathname)
     if (url.host !== 'cdn.jsdelivr.net' || !at) return route.abort()
-    const answer = await release(at[1], at[2], route)
+    const answer = await release(at[1], at[2], route, at[3])
     if (answer === null) return route.abort()
     const reply = typeof answer === 'string' ? { status: 200, body: answer } : answer
     return route.fulfill({ contentType: 'text/javascript', ...reply, headers: CORS })
@@ -52,7 +52,7 @@ export const frames = page => page.locator('iframe').count()
 // Fills part 1 and presses the button.
 export async function run(page, { pkg, code }) {
   await page.fill('#lifePkg', pkg)
-  await page.fill('#lifeLine', code)
+  await page.fill('#lifeCode', code)
   await page.click('#lifeGo')
 }
 

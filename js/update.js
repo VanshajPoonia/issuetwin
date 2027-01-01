@@ -138,7 +138,7 @@ function show(job) {
     report: { headline: found.headline, lines: found.lines.map((s, i) => words.lineNumber(i, s)), facts: found.facts, notes: found.notes, code: codes.join('\n') },
     picture: { headline: found.headline, pkg: `${job.pkg} ${job.from} to ${job.to}`, code: lead.source, jars: lead.rows.filter(r => r.state !== 'wait') }
   })
-  body.replaceChildren(...[el('ol', { className: 'cards' }, ...cards), ...found.facts.map(f => el('p', {}, f)), notes(found.notes), key, buttons].filter(Boolean))
+  body.replaceChildren(...[el('ol', { className: 'cards' }, ...cards), ...found.facts.map(f => el('p', {}, f)), notes(found.notes), key, buttons.node].filter(Boolean))
 }
 
 async function run(signal) {
@@ -162,7 +162,7 @@ async function run(signal) {
     tell()
     for (const { line, rows } of parts) {
       end = await inBox({
-        pkg: job.pkg, rows, kind: 'line', code: line.code, want: 'true',
+        pkg: job.pkg, rows, kind: 'line', code: line.code, parts: line.parts, want: 'true',
         onRow: (i, result) => { Object.assign(rows[i], result); tell() }, onCount: () => {}
       }, signal)
       if (end.end !== 'done') break
@@ -175,7 +175,7 @@ async function run(signal) {
     for (const line of job.lines) {
       if (end.end !== 'done' || differs || unsure) break
       checking = true
-      end = await recheck({ pkg: job.pkg, kind: 'line', code: line.code, want: 'true' }, again(line), signal)
+      end = await recheck({ pkg: job.pkg, kind: 'line', code: line.code, parts: line.parts, want: 'true' }, again(line), signal)
       differs = end.differs
       unsure = end.unsure
     }

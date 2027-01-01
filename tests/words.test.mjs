@@ -43,7 +43,7 @@ test('headlines', () => {
   assert.equal(head('ooo'), 'Healthy in every 4.x release.')
   assert.equal(head('oon'), 'Healthy in all 2 releases that could run.')
   assert.equal(head('on'), 'Healthy in the 1 release that could run.')
-  assert.equal(head('nnn'), "This line could not run in any release. So we don't know.")
+  assert.equal(head('nnn'), "This could not run in any release. So we don't know.")
   assert.equal(say('ob', { newest: 5 }).headline, 'Born in 4.1.0. Still alive in the newest 4.x.')
 })
 
@@ -100,7 +100,7 @@ test('the other sentences', () => {
   assert.equal(words.partial('paused', 'noBox', 0, 56), "The closed box did not open, so nothing was run. Try again.")
   assert.equal(words.typo('SyntaxError: Unexpected token'), 'Your code has a typo: Unexpected token. We can run plain JavaScript only.')
   assert.equal(words.refusal({ problem: 'other', what: 'x' }), 'This code also needs x. We can run one package at a time.')
-  assert.equal(words.refusal({ problem: 'part', what: 'x/y' }), 'x/y is an extra part of the package. We can only run the package itself.')
+  assert.equal(words.refusal({ problem: 'part', what: 'x/y' }), "We can't load x/y. Check how it is written.")
   assert.equal(words.ERROR.unknown('x'), 'npm does not know “x”.')
   assert.equal(words.jarText({ v: '4.17.16', state: 'bug' }), '4.17.16, the bug is alive')
   assert.equal(words.jarText({ v: '1.0.0', state: 'ok', deprecated: true }), '1.0.0, healthy, deprecated')
@@ -115,7 +115,7 @@ test('where it changed', () => {
   assert.equal(changed(['a', 'b']).headline, 'The answer changed once.')
   assert.equal(changed(['a', null, 'a']).headline, 'Same answer in every release that could run.')
   assert.equal(changed(['Stopped: x', 'Stopped: x']).headline, 'Your code stops with the same error in every release.')
-  assert.equal(changed([null]).headline, "This line could not run in any release. So we don't know.")
+  assert.equal(changed([null]).headline, "This could not run in any release. So we don't know.")
   const found = changed(['a', 'a', null, 'b', 'a'])
   assert.deepEqual(found.parts[0].map(p => [p.title, p.between]), [['A. 1.0.0 to 1.1.0, 2 releases', ''], ['B. 1.3.0, 1 release', 'Changed somewhere between 1.1.0 and 1.3.0.'], ['A. 1.4.0, 1 release', '']])
   assert.deepEqual(found.letters, ['A', 'A', '', 'B', 'A'])
@@ -252,7 +252,7 @@ test('a file we cannot read and an import in a line', () => {
 })
 
 test('the first visitor words', () => {
-  assert.deepEqual(words.EMPTY, { line: 'Fill in the package and the line first.', code: 'Fill in the package and your code first.', have: 'Fill in the version you have first.' })
+  assert.deepEqual(words.EMPTY, { line: 'Fill in the package and the line first.', code: 'Paste your code first.', pkg: 'Type the name of the package. We found no import in your code.', have: 'Fill in the version you have first.' })
   assert.equal(words.UPDATE.newest, 'You already have the newest one.')
   assert.equal(words.PROJECT.states.healthy, 'This bug is not in it.')
 })

@@ -61,7 +61,7 @@ export default async function ({ browser, check }) {
     await page.getByRole('button', { name: 'Look for bugs' }).click()
     await page.getByRole('button', { name: 'Run it here' }).click()
     await page.waitForSelector('#life h1', { state: 'visible' })
-    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeReleases'), await page.inputValue('#lifeLine')], ['minimist', '0', "(m(['--__proto__.jar','1']), ({}).jar) === undefined"])
+    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeReleases'), await page.inputValue('#lifeCode')], ['minimist', '0', "(m(['--__proto__.jar','1']), ({}).jar) === undefined"])
     await page.waitForTimeout(400)
     assert.deepEqual(net.outside(), [])
     assert.equal(await frames(page), 0)

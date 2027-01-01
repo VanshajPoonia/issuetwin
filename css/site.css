@@ -153,3 +153,36 @@ pre { font: 14px/1.5 var(--mono); background: var(--code); padding: 12px 14px; w
   .bar { order: 9; position: sticky; z-index: 1; bottom: 0; margin: auto -16px 0; padding: 12px 16px; border-radius: 0; background: var(--ground); color: var(--paper); box-shadow: 0 -1px var(--plank) }
   .bar :focus-visible { outline-color: var(--glass) }
 }
+
+/* Version 2: one field, one next step. */
+#lifeCode { min-height: 132px }
+#life .pair { display: grid; grid-template-columns: 1fr 1fr }
+.fold { display: grid; place-items: center; align-content: start }
+.fold button { min-width: 44px; min-height: 48px; margin-top: 8px; padding: 0 8px; background: transparent; color: var(--glass); font: 700 16px var(--mono) }
+.try { font-size: 15px }
+.try button { min-height: 44px; margin-right: 16px; padding-block: 0; font-size: 15px }
+.took { font-size: 14px; font-weight: 600 }
+.took:empty { display: none }
+.took button { margin-left: 14px; font-size: 14px }
+.next { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 0; border-block: 1px solid var(--plank) }
+.go { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 10px 22px; background: var(--bug); color: var(--ground); font: 700 18px Onest, system-ui, sans-serif; text-decoration: none; border-radius: var(--round) }
+.go:hover { background: color-mix(in srgb, var(--paper) 22%, var(--bug)) }
+[data-done] .bar .main { background: var(--field); font-weight: 600 }
+.ask { font-size: 20px; font-weight: 700 }
+.answers li { border-top: 1px solid var(--plank); padding-top: 12px }
+.answers pre { margin-block: 6px 10px }
+.answers button[aria-pressed="true"] { padding-inline: 0 }
+[data-shared] :is(.lead, .try) { display: none }
+@media (min-width: 1000px) {
+  #life { grid-template-rows: repeat(5, auto) 1fr }
+  .try { grid-area: 6 / 1; align-self: start; margin-top: 18px }
+  #life .shelf { grid-area: 4 / 2 / span 3 }
+}
+@media (max-width: 999px) {
+  .try { margin-top: 18px }
+  :is([data-done], [data-busy]) .try { display: none }
+}
+@media (max-width: 720px) {
+  [data-done] .bar { position: static; order: 0 }
+  .go { width: 100% }
+}

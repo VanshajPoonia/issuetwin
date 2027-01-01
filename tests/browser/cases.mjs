@@ -40,7 +40,7 @@ export default async function ({ browser, check }) {
   await check('a double click starts one run', async () => {
     const { context, page, net } = await setup({ jar: meta(list(5)) }, async () => { await new Promise(done => setTimeout(done, 700)); return gives(true) })
     await page.fill('#lifePkg', 'jar')
-    await page.fill('#lifeLine', 'm()')
+    await page.fill('#lifeCode', 'm()')
     await page.dblclick('#lifeGo')
     await page.waitForTimeout(500)
     assert.deepEqual([await frames(page), await text(page, '#lifeGo')], [1, 'Stop'])
@@ -77,7 +77,7 @@ export default async function ({ browser, check }) {
     const head = await text(page, '#lifeSay')
     assert.match(head, /^jsDelivr asks us to slow down\. We stopped after (\d+) of 12 releases\.$/)
     assert.equal(net.releases().filter(u => u.includes('@1.0.4/')).length, 4, 'import and probe, twice')
-    assert.ok(await page.locator('#lifeBody li.ok').count() >= 7)
+    assert.ok(await page.locator('#lifeBody li.ran').count() >= 7)
     assert.equal(await text(page, '#lifeGo'), 'Run the rest')
     assert.equal(await frames(page), 0)
     down = false
@@ -102,7 +102,7 @@ export default async function ({ browser, check }) {
     await run(page, { pkg: 'nope', code: 'm()' })
     await settled(page)
     assert.equal(await text(page, '#lifeSay'), 'npm does not know “nope”.')
-    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeLine'), await text(page, '#lifeGo')], ['nope', 'm()', 'Run it'])
+    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeCode'), await text(page, '#lifeGo')], ['nope', 'm()', 'Run it on every release'])
     await run(page, { pkg: 'jar', code: 'm()' })
     await settled(page)
     assert.equal(await text(page, '#lifeSay'), 'Healthy in every 1.x release.')
@@ -125,7 +125,6 @@ export default async function ({ browser, check }) {
 
   await check('1b: a letter for each answer, and a note when the answer changes by itself', async () => {
     const { context, page, net } = await setup({ jar: meta(list(4)) }, (pkg, v) => gives(n(v) === 2 ? "'two'" : "'same'"))
-    await page.check('input[value="changes"]')
     const press = async code => {
       await page.fill('#lifeCode', code)
       await page.click('#lifeGo')
@@ -136,7 +135,7 @@ export default async function ({ browser, check }) {
     assert.equal(await press('m()'), '')
     assert.equal(await text(page, '#lifeSay'), 'The answer changed 2 times.')
     assert.deepEqual(await page.locator('#lifeBody .jars .letter .letter').allTextContents(), ['A', 'A', 'B', 'A'])
-    assert.equal(net.releases().length, 7, 'four releases, then both sides of each change once more')
+    assert.equal(net.releases().length, 8, 'four releases, then the first one and both sides of each change once more')
     assert.match(await press('m() + Math.random()'), /^This code gives a different answer each time\./)
     await context.close()
   })
@@ -182,7 +181,7 @@ export default async function ({ browser, check }) {
     assert.match(await press('m( ==='), /^Your code has a typo: .+\. We can run plain JavaScript only\.$/)
     assert.equal(net.releases().length, 0)
     assert.equal(await press("require('assert')"), 'This code also needs assert. We can run one package at a time.')
-    assert.equal(await press("require('jar/fp')"), 'jar/fp is an extra part of the package. We can only run the package itself.')
+    assert.equal(await press("require('jar/a?b')"), "We can't load jar/a?b. Check how it is written.")
     assert.equal(await press('m()'), 'Healthy in all 3 releases that could run.')
     assert.match(await page.locator('#lifeBody details').textContent(), /taken off npm: 1\.0\.1$/)
     await context.route('**/js/box.js', route => route.abort())
@@ -254,7 +253,7 @@ export default async function ({ browser, check }) {
     await settled(page)
     const again = net.releases().slice(before)
     assert.equal(new Set(again.slice(0, 25)).size, 25)
-    assert.equal(again.length, 25 + 5, 'the rest, then the newest and both sides of two changes once more')
+    assert.equal(again.length, 25 + 6, 'the rest, then the newest, the first and both sides of two changes once more')
     assert.deepEqual(await story(page), full)
     await context.close()
     return full[0]

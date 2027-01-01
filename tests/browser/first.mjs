@@ -4,7 +4,7 @@ import { fake, meta, open, settled, text } from './fake.mjs'
 
 const SIZES = { wide: { viewport: { width: 1280, height: 720 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
 const list = n => Array.from({ length: n }, (_, i) => `4.0.${i}`)
-const EMPTY = 'Fill in the package and the line first.'
+const EMPTY = 'Fill in the package and the line first.', NO_CODE = 'Paste your code first.', NO_NAME = 'Type the name of the package. We found no import in your code.'
 
 export default async function ({ browser, check }) {
   async function setup(options = {}, count = 56) {
@@ -36,13 +36,15 @@ export default async function ({ browser, check }) {
     return { inView: say.top >= 0 && say.bottom <= floor, top: Math.round(say.top), focus: document.activeElement.id }
   }, part)
 
-  await check('the examples say what goes wrong', async () => {
-    const { context, page } = await setup()
-    const shown = part => page.locator(`#${part} .examples:not([hidden]) > *`).allTextContents()
-    assert.deepEqual(await shown('life'), ['Try a real one', 'lodash: a key that changes every object', 'minimist: a flag that changes every object', 'dayjs: one month after 31 January'])
-    await page.check('input[value="changes"]')
-    assert.deepEqual(await shown('life'), ['Try a real one', 'lodash: a dot in a name', 'zod: the second check fails'])
-    await context.close()
+  await check('everything that counts is on the first screen', async () => {
+    for (const options of Object.values(SIZES)) {
+      const { context, page } = await setup(options)
+      const low = async at => { const box = await page.locator(at).boundingBox(); return box.y + box.height }
+      for (const at of ['#lifeCode', '#lifePkg', '#lifeGo']) assert.ok(await low(at) <= options.viewport.height, at)
+      const gap = (await page.locator('#lifeTry').boundingBox()).y - await low(options.isMobile ? '#lifeForm' : '#lifeGo')
+      assert.ok(gap > 0 && gap < 60, `the examples stand ${gap} px under the sheet`)
+      await context.close()
+    }
   })
 
   await check('the update example fills the form and does not run', async () => {
@@ -67,7 +69,7 @@ export default async function ({ browser, check }) {
         await route.fallback()
       })
       await page.fill('#lifePkg', 'jar')
-      await page.fill('#lifeLine', 'm()')
+      await page.fill('#lifeCode', 'm()')
       await press(page, size)
       await page.waitForSelector('#lifeBody progress')
       await page.waitForTimeout(600)
@@ -92,7 +94,7 @@ export default async function ({ browser, check }) {
   await check('a headline at the bottom edge scrolls up when its jars are below', async () => {
     const { context, page } = await setup({ viewport: { width: 1280, height: 900 } })
     await page.fill('#lifePkg', 'jar')
-    await page.fill('#lifeLine', 'm()')
+    await page.fill('#lifeCode', 'm()')
     await press(page, 'wide')
     await settled(page)
     await page.waitForTimeout(800)
@@ -105,7 +107,7 @@ export default async function ({ browser, check }) {
   await check('with reduced motion the scroll is not smooth', async () => {
     const { context, page } = await setup({ ...SIZES.phone, reducedMotion: 'reduce' }, 6)
     await page.fill('#lifePkg', 'jar')
-    await page.fill('#lifeLine', 'm()')
+    await page.fill('#lifeCode', 'm()')
     await press(page, 'phone')
     await settled(page)
     const asked = await page.evaluate(() => window.scrolls)
@@ -117,11 +119,11 @@ export default async function ({ browser, check }) {
     const { context, page } = await setup()
     const focused = () => page.evaluate(() => document.activeElement.id)
     await page.click('#lifeGo')
-    assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], [EMPTY, 'lifePkg'])
-    await page.keyboard.type('jar')
+    assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], [NO_CODE, 'lifeCode'])
+    await page.keyboard.type('m()')
     assert.equal(await text(page, '#life .bar [role="alert"]'), '', 'typing takes it away')
     await page.click('#lifeGo')
-    assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], [EMPTY, 'lifeLine'])
+    assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], [NO_NAME, 'lifePkg'])
     await page.click('nav a[data-see="update"]')
     await page.click('#updateGo')
     assert.deepEqual([await text(page, '#update .bar [role="alert"]'), await focused()], [EMPTY, 'updatePkg'])
@@ -129,10 +131,6 @@ export default async function ({ browser, check }) {
     await page.fill('#updateLines textarea', 'm()')
     await page.click('#updateGo')
     assert.deepEqual([await text(page, '#update .bar [role="alert"]'), await focused()], ['Fill in the version you have first.', 'updateFrom'])
-    await page.click('nav a[data-see="life"]')
-    await page.check('input[value="changes"]')
-    await page.click('#lifeGo')
-    assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], ['Fill in the package and your code first.', 'lifeCode'])
     await context.close()
   })
 

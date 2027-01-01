@@ -19,6 +19,7 @@ function open(focus) {
   for (const banner of document.querySelectorAll('.banner')) banner.hidden = true
   PAGES[see].shown?.()
   document.getElementById(`${see}Sample`).hidden = Boolean(link)
+  document.getElementById(see).toggleAttribute('data-shared', Boolean(link && !link.problem))
   if (link) {
     if (!link.problem) PAGES[see].fromLink(link)
     const banner = document.querySelector(`#${see} .banner`)
