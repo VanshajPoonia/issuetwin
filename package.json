@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "engines": { "node": ">=20" },
+  "bin": { "issuetwin": "bin/issuetwin.mjs" },
+  "files": ["bin", "tools/chrome.mjs", "tools/run.mjs", "tools/say.mjs", "tools/serve.mjs", "js", "css", "img", "fonts", "bugs", "index.html", "404.html", "box.html", "_headers", "_redirects"],
   "scripts": {
     "start": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs",

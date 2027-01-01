@@ -42,6 +42,8 @@ const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`
 export const progress = (done, total) => `${done} of ${total} releases`
 export const many = total => total > 200 ? `${total} releases. This can take a few minutes.` : ''
 export const couldNot = n => `${n} could not run`
+export const NEWEST_UNKNOWN = v => `${v} is the newest release and it could not run. So we can't say for it.`
+export const NO_MAJOR = major => `npm has no ${major}.x of this package.`
 
 export function partial(end, why, done, total) {
   if (why === 'noBox') return "The closed box did not open, so nothing was run. Try again."

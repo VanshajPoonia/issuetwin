@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { choose, first, verdict } from '../js/job.js'
+import { choose, first, job, result, verdict } from '../js/job.js'
 
 const found = versions => ({ rows: versions.map(v => ({ v, date: '2020-01-01', gone: false })), left: [{ v: '2.0.0-beta.1' }, { v: '3.0.0-beta.1' }] })
 const picked = (...args) => choose(found(['1.0.0', '1.1.0', '2.0.0', '2.1.0']), ...args)
@@ -35,4 +35,70 @@ test('code that says something else leaves the question open', () => {
   const told = verdict(run, bad, false)
   assert.equal(told.found.headline, 'The answer changed once.')
   assert.deepEqual([told.lives, told.kinds.size, told.step.kind], [false, 2, 'none'])
+})
+
+const END = { end: 'done', differs: false, unsure: '' }
+const got = (outs, more, end = END) => result(finished(outs, more), end)
+
+test('exit 1 when the bug is alive or the answer changed, 0 when not', () => {
+  for (const [outs, exit, headline] of [
+    [['true', 'false', 'false'], 1, 'Born in 1.0.1. Still alive.'],
+    [['true', 'false', 'true'], 0, 'Born in 1.0.1. Gone in 1.0.2.'],
+    [['true', 'true'], 0, 'Healthy in every 1.x release.'],
+    [['1', '2'], 1, 'The answer changed once.'],
+    [['1', '1'], 0, 'Same answer in every release that could run.'],
+    [[null, '1', '1'], 0, 'Same answer in every release that could run.']
+  ]) {
+    const answer = got(outs)
+    assert.deepEqual([answer.exit, answer.headline], [exit, headline], outs.join())
+  }
+})
+
+test('we claim nothing about a newest release that could not run', () => {
+  for (const outs of [['true', 'true', null], ['true', 'false', null], ['1', '1', null]]) {
+    const answer = got(outs)
+    assert.equal(answer.exit, 3, outs.join())
+    assert.equal(answer.lines.at(-1), "1.0.2 is the newest release and it could not run. So we can't say for it.")
+  }
+  assert.equal(got([null, null]).exit, 3)
+  assert.equal(got(['Stopped: TypeError: no', 'Stopped: TypeError: no']).exit, 3)
+  assert.equal(got(['true', 'Stopped: TypeError: no']).exit, 3)
+})
+
+test('the bug, the answers and the next step', () => {
+  const answer = got(['true', 'false', null, 'true'])
+  assert.deepEqual(answer.bug, { since: '1.0.1', gone: '1.0.3', alive: false, sure: false })
+  assert.deepEqual(answer.answers, [
+    { from: '1.0.0', to: '1.0.0', count: 1, bug: false, output: 'true' },
+    { from: '1.0.1', to: '1.0.1', count: 1, bug: true, output: 'false' },
+    { from: '1.0.3', to: '1.0.3', count: 1, bug: false, output: 'true' }
+  ])
+  assert.deepEqual([answer.couldNotRun, answer.next], [[{ release: '1.0.2', why: 'no browser build' }], { kind: 'update', to: '1.0.3' }])
+  assert.match(answer.link, /^https:\/\/issuetwin\.pages\.dev\/#see=life&way=changes&pkg=jar&major=1&code=m$/)
+  assert.deepEqual(got(['1', '2']).bug, null)
+})
+
+test('nothing to compare is wrong input', () => {
+  assert.deepEqual([got(['Nothing printed', 'Nothing printed']).exit, got(['Nothing printed']).headline], [2, 'Your code printed nothing.'])
+  const bare = got(['Stopped: ReferenceError: pick is not defined'], { source: 'pick(1)' })
+  assert.deepEqual([bare.exit, bare.headline], [2, 'pick is not defined.'])
+  assert.equal(result(finished(['1']), { end: 'typo', msg: 'SyntaxError: Unexpected token' }).exit, 2)
+})
+
+test('a run that did not end, or did not come out the same twice, claims nothing', () => {
+  const paused = result(finished(['true', 'false', 'false']), { end: 'paused', why: 'network', done: 2, again: false })
+  assert.deepEqual([paused.end, paused.exit, paused.headline], ['paused', 3, 'The connection stopped after 2 of 3 releases. What you see is only that part.'])
+  assert.deepEqual([paused.bug, paused.answers, paused.next, paused.link], [null, [], null, null])
+  assert.deepEqual([got(['1', '2'], {}, { ...END, differs: true }).headline, got(['1'], {}, { ...END, unsure: 'later' }).exit], ['This code gives a different answer each time.', 3])
+})
+
+test('input the command can refuse without asking npm', async () => {
+  for (const [input, headline] of [
+    [{ pkg: 'not a name', code: 'm' }, 'That is not a package name. Leave out versions and paths.'],
+    [{ pkg: 'jar', code: '  ' }, 'Paste your code first.'],
+    [{ pkg: 'jar', code: "import x from 'lid'" }, 'This code also needs lid. We can run one package at a time.']
+  ]) {
+    const answer = await job(input)
+    assert.deepEqual([answer.end, answer.exit, answer.headline], ['input', 2, headline])
+  }
 })

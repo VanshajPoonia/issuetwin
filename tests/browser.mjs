@@ -4,7 +4,7 @@ import { serve } from '../tools/serve.mjs'
 
 const need = createRequire(process.env.PLAYWRIGHT_FROM ?? new URL('../package.json', import.meta.url))
 const { chromium } = need('@playwright/test')
-const PARTS = ['box', 'replies', 'paste', 'proof', 'cases', 'share', 'project', 'uses', 'first', 'sample', 'issue', 'ui', 'live']
+const PARTS = ['box', 'replies', 'paste', 'proof', 'cases', 'share', 'project', 'uses', 'first', 'sample', 'issue', 'ui', 'live', 'command']
 
 const names = process.argv.slice(2).length ? process.argv.slice(2) : PARTS
 const server = await serve()

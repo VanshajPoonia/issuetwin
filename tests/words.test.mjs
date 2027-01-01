@@ -27,6 +27,13 @@ test('words.js has no dash and no hyphen word', () => {
   for (const [, quote, text] of source.matchAll(/(['"`])((?:\\.|(?!\1).)*)\1/g)) plain(text.replace(/\$\{[^}]*\}/g, ''), `words.js ${quote}`)
 })
 
+const command = await import('../tools/say.mjs')
+
+test('what the command says has no dash and no hyphen word', () => {
+  const texts = [command.USAGE, command.NO_FILE('bug.js'), command.TOO_BIG, ...Object.values(command.STOP).map(s => typeof s === 'function' ? s('x') : s)]
+  for (const line of texts.join('\n').split('\n')) plain(line, 'say.mjs')
+})
+
 const rows = (s, extra = {}) => [...s].map((c, i) => ({ v: `4.${i}.0`, date: `2016-0${i + 1}-15T00:00:00Z`, state: { o: 'ok', b: 'bug', n: 'none', w: 'wait' }[c], why: '', ...extra }))
 const say = (s, options = {}) => words.lifeWords({ groups: [{ major: 4, rows: rows(s) }], newest: 4, left: 0, want: 'true', seconds: '2.1', ...options })
 

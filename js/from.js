@@ -3,10 +3,9 @@ import { load } from './registry.js'
 import { readIssue, packageOf, lineOn } from './issue.js'
 import { fenced, best, readPaste } from './paste.js'
 import { MARK } from './mark.js'
+import { SITE } from './link.js'
 import { ISSUE, ERROR, GITHUB } from './words.js'
 import { el } from './ui.js'
-
-const SITE = 'https://issuetwin.pages.dev/'
 
 // The issue the code in the field came from. pending means its day still picks the releases.
 let from = null

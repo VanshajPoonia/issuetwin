@@ -3,6 +3,7 @@ import { goodName } from './imports.js'
 import { issueAt } from './paste.js'
 import { parse } from './versions.js'
 
+export const SITE = 'https://issuetwin.pages.dev/'
 const LIMIT = 6000
 const HIDDEN = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}\p{Cf}\p{Zl}\p{Zp}]|(?![\t\n\r])\p{Cc}/u
 // Emoji are built with joiners that would otherwise count as hidden.
