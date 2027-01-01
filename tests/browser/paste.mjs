@@ -30,7 +30,7 @@ export default async function ({ browser, check }) {
     await paste(page, "import jar from 'jar'\nimport lid from 'jar/plugin/lid'\n\njar(lid) < 4")
     assert.equal(await page.inputValue('#lifePkg'), 'jar')
     assert.equal(await go(page), 'Born in 1.0.4. Still alive.')
-    assert.match(await page.locator('#lifeBody details', { hasText: 'could not run' }).textContent(), /it has no plugin\/lid yet: 1\.0\.0, 1\.0\.1/)
+    assert.match(await page.locator('#lifeBody details', { hasText: 'could not run' }).textContent(), /it has no plugin\/lid: 1\.0\.0, 1\.0\.1/)
     assert.ok(net.outside().every(u => /^https:\/\/(registry\.npmjs\.org|cdn\.jsdelivr\.net)\//.test(u)))
     assert.deepEqual(errors, [])
     await context.close()
@@ -85,6 +85,61 @@ export default async function ({ browser, check }) {
     await context.close()
   })
 
+  await check('the last value of code with await at the top is seen, and printing it always works', async () => {
+    const { context, page } = await setup((pkg, v) => `export const f = async x => x + ${n(v) < 3 ? 1 : 2}`)
+    for (const [code, said] of [
+      ["import { f } from 'jar'\nawait f(1) === 2;", 'Born in 1.0.3. Still alive.'],
+      ["import { f } from 'jar'\nconst r = await f(1)\nr", 'The answer changed once.'],
+      ["import { f } from 'jar'\nfor (const x of [1, 2])\n  console.log(await f(x))", 'The answer changed once.'],
+      ["import { f } from 'jar'\nconst go = async () => { const r = await f(1); return r }\nvoid go()", 'Your code printed nothing.'],
+      ["import { f } from 'jar'\nconst r = await f(1)", 'Your code printed nothing.']
+    ]) {
+      await paste(page, code)
+      assert.equal(await go(page), said, code)
+    }
+    await page.click('#lifeBody >> text=Print r at the end')
+    await page.waitForFunction(() => document.querySelector('#lifeSay').textContent === 'The answer changed once.')
+    const old = await open(context, `#see=life&way=true&pkg=jar&major=1&want=true&code=${encodeURIComponent('await m.f(1) === 2')}`)
+    assert.equal(await go(old.page), 'Born in 1.0.3. Still alive.')
+    await context.close()
+  })
+
+  await check('a name the package itself misses is not blamed on the code', async () => {
+    const { context, page } = await setup(() => 'export default () => document.title')
+    await paste(page, "import jar from 'jar'\njar()")
+    assert.equal(await go(page), 'Your code stops with the same error in every release that could run.')
+    assert.equal(await page.locator('#lifeBody >> text=Add import').count(), 0)
+    await context.close()
+  })
+
+  await check('a result never stands beside other code', async () => {
+    const { context, page, net } = await setup(async () => { await new Promise(done => setTimeout(done, 150)); return 'export default x => x' })
+    await paste(page, `${T}js\nimport jar from 'jar'\njar('one')\n${T}\n${T}js\nimport jar from 'jar'\njar('two')\n${T}`)
+    await page.click('#lifeGo')
+    await page.waitForSelector('#lifeBody progress')
+    await page.click('#lifeTook >> text=Take the next piece')
+    await settled(page)
+    assert.deepEqual([await page.inputValue('#lifeCode'), await text(page, '#lifeSay'), await text(page, '#lifeBody')], ["import jar from 'jar'\njar('two')", '', ''])
+    assert.equal(await go(page), 'Same answer in every release that could run.')
+    assert.equal(await text(page, '#lifeBody .answers pre'), "'two'")
+    await page.focus('#lifeCode')
+    await page.keyboard.press('End')
+    await page.keyboard.type(' ')
+    assert.deepEqual([await text(page, '#lifeSay'), await text(page, '#lifeBody')], ['', ''], 'typing takes the old result away')
+    const asked = net.releases().length
+    await page.waitForTimeout(400)
+    assert.equal(net.releases().length, asked)
+    await context.close()
+  })
+
+  await check('the newest release decides if updating is enough', async () => {
+    const { context, page } = await setup((pkg, v) => `export default () => { if (${n(v)} === 5) throw Error('no'); return ${n(v)} < 2 || ${n(v)} > 2 }`)
+    await paste(page, "import jar from 'jar'\njar()")
+    await go(page)
+    assert.match(await next(page), /^It is gone in 1\.0\.3\. Releases after 1\.0\.4 could not run, so we can't say for them\./)
+    await context.close()
+  })
+
   await check('a name without its import is one press away', async () => {
     const { context, page } = await setup((pkg, v) => `export const count = () => ${n(v)}`)
     await page.fill('#lifePkg', 'jar')
@@ -131,6 +186,8 @@ export default async function ({ browser, check }) {
     await page.locator('#lifeBody .answers li', { hasText: 'true' }).getByRole('button', { name: 'This is the bug' }).click()
     assert.equal(await text(page, '#lifeSay'), 'First seen in 1.0.0. Gone in 1.0.3.')
     assert.equal(await note.count(), 0, 'a person said it, so the page does not')
+    await page.getByRole('button', { name: 'Not the bug' }).click()
+    assert.ok(await page.evaluate(() => document.activeElement.dataset.answer), 'the focus stays after taking it back')
     await context.close()
   })
 
@@ -146,12 +203,26 @@ export default async function ({ browser, check }) {
     await context.close()
   })
 
+  await check('a bug that was always there can be marked and filed too', async () => {
+    const { context, page } = await setup(() => 'export default () => false')
+    await paste(page, "import jar from 'jar'\njar()")
+    assert.equal(await go(page), 'Same answer in every release that could run.')
+    assert.equal(await text(page, '#lifeBody .ask'), 'Is this answer the bug?')
+    await page.getByRole('button', { name: 'This is the bug' }).click()
+    assert.equal(await text(page, '#lifeSay'), 'First seen in 1.0.0. Still alive.')
+    const url = new URL(await page.locator('#lifeBody a.go').getAttribute('href'))
+    assert.equal(url.searchParams.get('title'), 'Broken in 1.0.0 and newer')
+    await page.getByRole('button', { name: 'Not the bug' }).click()
+    assert.equal(await text(page, '#lifeSay'), 'Same answer in every release that could run.')
+    await context.close()
+  })
+
   await check('no repo, another host or a bug that is gone never opens an issue', async () => {
     for (const extra of [{}, { repository: 'https://github.com.evil.example/a/b' }, { bugs: 'javascript:alert(1)//github.com/a/b' }]) {
       const { context, page } = await setup((pkg, v) => `export default () => ${n(v) < 3}`, { extra })
       await paste(page, "import jar from 'jar'\njar()")
       await go(page)
-      assert.match(await next(page), /npm does not say where this package takes its bugs\./)
+      assert.match(await next(page), /npm names no GitHub page for the bugs of this package\./)
       assert.equal(await page.locator('#lifeBody a').count(), 0)
       await context.close()
     }

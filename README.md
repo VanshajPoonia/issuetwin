@@ -1,6 +1,6 @@
 # IssueTwin
 
-Which release broke it? Paste code that uses an npm package. It runs on every release, right in your browser.
+Which release broke it? Paste code that uses an npm package. It runs on the releases you pick, right in your browser.
 
 **Try it: https://issuetwin.pages.dev**
 

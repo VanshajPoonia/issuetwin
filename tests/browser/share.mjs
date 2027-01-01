@@ -129,7 +129,7 @@ export default async function ({ browser, check }) {
     await page.goto(HOME + life('m(2)'))
     await page.waitForTimeout(1500)
     assert.equal(await frames(page), 0)
-    assert.deepEqual([await text(page, '#lifeSay'), await text(page, '#lifeBody'), await text(page, '#lifeGo'), await page.inputValue('#lifeCode')], ['', '', 'Run it on every release', 'm(2)'])
+    assert.deepEqual([await text(page, '#lifeSay'), await text(page, '#lifeBody'), await text(page, '#lifeGo'), await page.inputValue('#lifeCode')], ['', '', 'Run it', 'm(2)'])
     await context.close()
   })
 }

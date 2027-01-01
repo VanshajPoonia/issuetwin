@@ -160,16 +160,17 @@ pre { font: 14px/1.5 var(--mono); background: var(--code); padding: 12px 14px; w
 .fold { display: grid; place-items: center; align-content: start }
 .fold button { min-width: 44px; min-height: 48px; margin-top: 8px; padding: 0 8px; background: transparent; color: var(--glass); font: 700 16px var(--mono) }
 .try { font-size: 15px }
-.try button { min-height: 44px; margin-right: 16px; padding-block: 0; font-size: 15px }
+.try button { min-height: 44px; margin-right: 12px; padding-block: 0; font-size: 15px }
 .took { font-size: 14px; font-weight: 600 }
 .took:empty { display: none }
-.took button { margin-left: 14px; font-size: 14px }
+.took button { margin-right: 14px; font-size: 14px }
 .next { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 0; border-block: 1px solid var(--plank) }
 .go { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 10px 22px; background: var(--bug); color: var(--ground); font: 700 18px Onest, system-ui, sans-serif; text-decoration: none; border-radius: var(--round) }
 .go:hover { background: color-mix(in srgb, var(--paper) 22%, var(--bug)) }
 [data-done] .bar .main { background: var(--field); font-weight: 600 }
 .ask { font-size: 20px; font-weight: 700 }
-.answers li { border-top: 1px solid var(--plank); padding-top: 12px }
+.answers li { padding-top: 12px }
+.answers li + li { border-top: 1px solid var(--plank) }
 .answers pre { margin-block: 6px 10px }
 .answers button[aria-pressed="true"] { padding-inline: 0 }
 [data-shared] :is(.lead, .try) { display: none }

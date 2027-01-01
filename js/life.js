@@ -32,8 +32,10 @@ function offer(rows) {
   releases.value = [...releases.options].some(o => o.value === keep) ? keep : 'newest'
 }
 
+// Whatever still runs belongs to the old form.
 function forget() {
   resume = null
+  button.stop('replaced')
   button.reset()
 }
 
@@ -65,15 +67,13 @@ function name(pkgs) {
   pkg.dispatchEvent(new Event('change'))
 }
 
-// Typing only finds the package. A paste can also be a whole issue or an address.
-function understand(pasted) {
+// A paste can be code, a whole issue or an address.
+function understand() {
   const text = code.value, found = readPaste(text)
-  took.replaceChildren()
-  if (pasted && found.pkg) { name([found.pkg]); code.value = ''; took.textContent = words.PASTE.pkg(found.pkg); return }
+  if (found.pkg) { name([found.pkg]); code.value = ''; took.textContent = words.PASTE.pkg(found.pkg); return }
   if (!found.pieces) return
   const { pieces } = found
   if (pieces[0].code === text.trim()) return name(pieces[0].pkgs)
-  if (!pasted) return
   const quiet = (label, onclick) => el('button', { type: 'button', className: 'quiet', onclick }, label)
   const take = at => {
     code.value = pieces[at].code
@@ -93,6 +93,7 @@ async function ready(signal) {
   const name = pkg.value, source = code.value.trim(), read = readPaste(source)
   if (read.problem && read.problem !== 'empty') { say.textContent = words.PASTE[read.problem]; return }
   if (read.issue) { say.textContent = words.PASTE.issue; return }
+  if (read.pkg) { say.textContent = words.PASTE.pkg(read.pkg); return }
   if (!name || !source) {
     need.textContent = source ? words.EMPTY.pkg : words.EMPTY.code
     return (source ? pkg : code).focus()
@@ -148,16 +149,18 @@ function show(job, bad, said) {
     // Taking back what false said by itself leaves the question open.
     show(job, now.size ? now : said ? auto(job.rows) : null, now.size > 0)
     section.querySelector('.say').scrollIntoView({ block: 'nearest' })
-    body.querySelector(`[data-answer="${digest(key)}"]`)?.focus()
+    const pressed = body.querySelector(`[data-answer="${digest(key)}"]`), folded = pressed?.closest('details')
+    if (folded) folded.open = true
+    pressed?.focus()
   }
   const cards = el('ol', { className: 'answers' }, ...[...kinds].map(([key, parts]) => {
     const on = Boolean(bad?.has(key)), choice = el('button', { type: 'button', className: on ? 'quiet' : '' }, on ? words.NEXT.unmark : words.NEXT.mark)
     choice.dataset.answer = digest(key)
     choice.setAttribute('aria-pressed', String(on))
     choice.onclick = () => press(key)
-    return el('li', {}, el('strong', {}, merged(parts)), ...parts.filter(p => p.between).map(p => el('p', {}, p.between)), el('pre', {}, parts[0].out), parts[0].cut ? el('p', {}, words.CUT) : null, kinds.size > 1 ? choice : null)
+    return el('li', {}, el('strong', {}, merged(parts)), ...parts.filter(p => p.between).map(p => el('p', {}, p.between)), el('pre', {}, parts[0].out), parts[0].cut ? el('p', {}, words.CUT) : null, choice)
   }))
-  const answers = plain || fix || !kinds.size ? null : lives ? kinds.size > 1 && el('details', { open: said }, el('summary', {}, words.NEXT.every(kinds.size)), cards) : el('div', { className: 'results' }, kinds.size > 1 ? el('p', { className: 'ask' }, words.NEXT.which) : null, cards)
+  const answers = plain || fix || !kinds.size ? null : lives ? (said || kinds.size > 1) && el('details', { open: said }, el('summary', {}, words.NEXT.every(kinds.size)), cards) : el('div', { className: 'results' }, el('p', { className: 'ask' }, kinds.size > 1 ? words.NEXT.which : words.NEXT.only), cards)
 
   const same = lives ? marked.every(g => life(g.rows).end === 'clean') : kinds.size === 1
   const step = same && !job.all && job.every > job.rows.length ? { kind: 'older' } : lives ? next(marked, job.newest) : { kind: 'none' }
@@ -237,12 +240,18 @@ export const stop = button.stop
 
 form.addEventListener('input', e => {
   forget()
-  need.textContent = ''
+  empty()
   if (e.target !== code) return
   want = 'true'
   sent = []
   grow(code)
-  understand(e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop')
+  took.replaceChildren()
+  if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') understand()
+})
+// Typed code names its package once the field is left, not at every letter.
+code.addEventListener('change', () => {
+  const { pieces } = readPaste(code.value)
+  if (pieces?.[0].code === code.value.trim()) name(pieces[0].pkgs)
 })
 section.addEventListener('click', e => {
   const example = EXAMPLES[e.target.dataset.example]

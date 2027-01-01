@@ -4,11 +4,11 @@ const SHORT = /^(?:github:)?([\w-]+)\/([\w.-]+?)(?:\.git)?(?:#.*)?$/i
 const LONG = /^(?:git\+)?(?:https?|git|ssh):\/\/(?:[^@/\s]+@)?(?:www\.)?github\.com\/([\w-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i
 const SCP = /^git@github\.com:([\w-]+)\/([\w.-]+?)(?:\.git)?$/i
 
-const repoOf = text => { const x = typeof text === 'string' ? LONG.exec(text) ?? SCP.exec(text) ?? SHORT.exec(text) : null; return x && !/^\.+$/.test(x[2]) ? { owner: x[1], repo: x[2] } : null }
+const repoOf = text => { const x = typeof text === 'string' ? LONG.exec(text) ?? SCP.exec(text) ?? SHORT.exec(text) : null; return x && !/^\.+$/.test(x[2]) && !/^(?:orgs|users|sponsors)$/i.test(x[1]) ? { owner: x[1], repo: x[2] } : null }
 const urlOf = field => typeof field === 'string' ? field : field?.url
 
 // npm's own fields. The issue page wins, because a package can live in one repo and take reports in another.
-export const home = meta => repoOf(urlOf(meta.bugs)) ?? repoOf(urlOf(meta.repository))
+export const home = meta => repoOf(urlOf(meta.bugs) || urlOf(meta.repository))
 
 // null when the text is too long for an address. Then the page copies it instead.
 export function newIssue({ owner, repo }, title, body) {

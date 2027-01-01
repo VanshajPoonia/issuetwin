@@ -102,7 +102,7 @@ export default async function ({ browser, check }) {
     await run(page, { pkg: 'nope', code: 'm()' })
     await settled(page)
     assert.equal(await text(page, '#lifeSay'), 'npm does not know “nope”.')
-    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeCode'), await text(page, '#lifeGo')], ['nope', 'm()', 'Run it on every release'])
+    assert.deepEqual([await page.inputValue('#lifePkg'), await page.inputValue('#lifeCode'), await text(page, '#lifeGo')], ['nope', 'm()', 'Run it'])
     await run(page, { pkg: 'jar', code: 'm()' })
     await settled(page)
     assert.equal(await text(page, '#lifeSay'), 'Healthy in every 1.x release.')

@@ -45,4 +45,5 @@ test('the answer that is the bug travels by a short name', () => {
   const link = bug => readLink(`#see=life&way=changes&pkg=ms&code=m&bug=${encodeURIComponent(bug)}`)
   for (const odd of ['A B', '<b>', '.', 'ab..cd', 'x', 'a'.repeat(17), Array(21).fill('ab').join('.')]) assert.ok(link(odd).problem, odd)
   assert.equal(link('').bug, undefined)
+  assert.equal(write({ ...marked, bug: Array(21).fill('ab') }), null, 'no link that could not be opened')
 })

@@ -33,9 +33,15 @@ test('the person says which answer is the bug', () => {
 
 test('the next step', () => {
   const g = (major, ...outs) => ({ major, rows: mark(rows(...outs), new Set(['false'])) })
-  assert.deepEqual(next([g(4, 'true', 'false', 'true', 'true', null)], 4), { kind: 'update', since: '4.2.0', to: '4.3.0' })
+  const gone = { kind: 'update', since: '4.2.0', sure: true, open: false, other: false }
+  assert.deepEqual(next([g(4, 'true', 'false', 'true', 'true')], 4), { ...gone, to: '4.3.0' })
+  assert.deepEqual(next([g(4, 'true', 'false', 'true', 'true', null)], 4), { ...gone, to: '4.3.0', open: true }, 'the newest one could not run')
+  assert.deepEqual(next([g(4, 'true', 'false', 'true', STOP)], 4), { ...gone, to: '4.2.0', open: true }, 'the newest one crashed')
+  assert.deepEqual(next([g(4, 'true', 'false', null, 'true')], 4), { ...gone, since: '4.3.0', to: '4.3.0', sure: false })
+  assert.deepEqual(next([g(4, '29', 'false', 'Invalid Date')], 4), { ...gone, to: '4.2.0', other: true }, 'another answer than before the bug')
   assert.deepEqual(next([g(4, 'true', 'false')], 4), { kind: 'file' })
   assert.deepEqual(next([g(1, 'true', 'false')], 4), { kind: 'newest', major: 4 })
-  assert.deepEqual(next([g(1, 'true', 'false'), g(4, 'true', 'true')], 4), { kind: 'clean', to: '4.1.0' })
+  assert.deepEqual(next([g(1, 'true', 'false'), g(4, 'true', 'true')], 4), { kind: 'clean', to: '4.1.0', some: false })
+  assert.deepEqual(next([g(1, 'true', 'false'), g(4, 'true', null)], 4), { kind: 'clean', to: '4.0.0', some: true }, 'never had it needs every release')
   for (const outs of [['true', 'true'], ['false', null], [null, null]]) assert.deepEqual(next([g(4, ...outs)], 4), { kind: 'none' }, outs.join())
 })

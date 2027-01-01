@@ -24,9 +24,14 @@ export function mark(rows, bad) {
 // What is worth doing next. groups: [{ major, rows }] already marked. newest is the highest major npm has.
 export function next(groups, newest) {
   const top = groups.at(-1), story = life(top.rows)
-  const healthy = top.rows.findLast(r => r.state === 'ok')?.v
-  if (story.end === 'gone') return { kind: 'update', since: top.rows[story.events.at(-1).i].v, to: healthy }
-  if (story.end === 'clean' && groups.some(g => g.rows.some(r => r.state === 'bug'))) return { kind: 'clean', to: healthy }
+  const ok = top.rows.findLast(r => r.state === 'ok'), healthy = ok?.v
+  if (story.end === 'gone') {
+    const gone = story.events.at(-1), start = story.events.findLast(e => e.kind !== 'gone').i
+    // The answer before the bug is the one to come back to. Another one can be a new bug.
+    const before = top.rows.slice(0, start).findLast(r => r.state === 'ok'), text = r => r.out + (r.hash ?? '')
+    return { kind: 'update', since: top.rows[gone.i].v, sure: gone.sure, to: healthy, open: story.last < top.rows.length - 1, other: Boolean(before) && text(before) !== text(ok) }
+  }
+  if (story.end === 'clean' && groups.some(g => g.rows.some(r => r.state === 'bug'))) return { kind: 'clean', to: healthy, some: story.counts.none > 0 }
   if (story.end === 'alive') return top.major < newest ? { kind: 'newest', major: newest } : { kind: 'file' }
   return { kind: 'none' }
 }

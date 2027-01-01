@@ -33,7 +33,7 @@
 <main>
   <section id="life">
     <h1 tabindex="-1">Which release broke it?</h1>
-    <p class="lead">Paste code that uses an npm package. We run it on every release and show where the answer changes.</p>
+    <p class="lead">Paste code that uses an npm package. We run it on its releases and show where the answer changes.</p>
     <p class="banner" hidden></p>
     <form id="lifeForm" novalidate>
       <div class="field">
@@ -47,8 +47,8 @@
         <label class="field">Releases<select id="lifeReleases"><option value="newest">Newest major</option><option value="all">All releases</option></select></label>
       </div>
     </form>
-    <div class="bar"><p class="need" role="alert" id="lifeNeed"></p><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it on every release</button></div>
-    <p class="try" id="lifeTry">No bug at hand? Try <button type="button" class="quiet" data-example="dot">a dot in lodash</button><button type="button" class="quiet" data-example="month">a month in dayjs</button><button type="button" class="quiet" data-example="id">a second check in zod</button></p>
+    <div class="bar"><p class="need" role="alert" id="lifeNeed"></p><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it</button></div>
+    <p class="try" id="lifeTry">No bug? Try <button type="button" class="quiet" data-example="dot">a dot in lodash</button><button type="button" class="quiet" data-example="month">a month in dayjs</button><button type="button" class="quiet" data-example="id">a check in zod</button></p>
     <div class="shelf">
       <div class="results">
         <p class="say" role="status" id="lifeSay"></p>

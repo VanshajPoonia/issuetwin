@@ -24,6 +24,8 @@ test('no other host is ever offered', () => {
     assert.equal(home({ bugs: url, repository: { url } }), null, String(url))
   }
   assert.equal(home({}), null)
+  assert.equal(home({ bugs: 'https://gitlab.com/a/b/-/issues', repository: 'https://github.com/mirror/b' }), null, 'a mirror does not take the reports')
+  assert.equal(home({ bugs: 'https://github.com/orgs/a/discussions' }), null, 'a page of GitHub is not a repo')
 })
 
 test('the new issue link holds the text whole or is not made', () => {

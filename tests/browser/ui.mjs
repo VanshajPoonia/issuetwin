@@ -168,7 +168,7 @@ export default async function ({ browser, check }) {
     await page.keyboard.type("import { pick } from 'lodash'")
     await page.keyboard.press('Enter')
     await page.keyboard.type('pick()')
-    await tab(/^Run it on every release$/)
+    await tab(/^Run it$/)
     const life = await runStopRunCopy('life')
     await tab(/^Update$/, 'Shift+Tab')
     await page.keyboard.press('Enter')

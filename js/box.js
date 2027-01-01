@@ -127,6 +127,12 @@ const inside = async () => {
     const names = ['m', '__all', '__parts', 'require'], line = j.kind === 'line'
     for (const name of j.names) try { new Function(name, ''); if (name && !names.includes(name)) names.push(name) } catch {}
     const make = body => new Function(...names, body)
+    // Code with a top level await that gives the value of its last line, or null when that line is not a statement of its own.
+    const lastLine = code => {
+      const lines = code.trimEnd().split('\n'), end = lines.pop().replace(/;\s*$/, ''), before = lines.findLast(l => l.trim()) ?? ''
+      if (/^(?:[\s+\-/*%([`.,?:&|<>={]|(?:async\s+)?function\b|class\b)/.test(end) || /^\s*(?:for|while|do|if|else|\})/.test(before) && !before.trimEnd().endsWith('}')) return null
+      try { return make(`return (async () => {\n${lines.join('\n')}\nreturn (\n${end}\n)})()`) } catch { return null }
+    }
     const wrapped = line ? `return (async () => (\n${j.code}\n))()` : `return (async () => {\n${j.code}\n})()`
     try { make(wrapped) } catch (e) { return reply({ phase: 'typo', msg: print(e, true)[0] }) }
     const tried = await Promise.allSettled([j.url, ...j.parts.map(p => p.url)].map(url => import(url)))
@@ -184,7 +190,9 @@ const inside = async () => {
           let plain
           // Direct eval gives the last value for free. Code with a top level await cannot use it.
           try { make(`return () => {\n${j.code}\n}`); plain = true } catch { plain = false }
-          v = plain ? await new Function(...names, '__code', 'return eval(__code)')(...args, j.code) : await make(wrapped)(...args)
+          // 'await (x)' also reads as a call of something named await. A static block refuses that name.
+          if (plain && /\bawait\b/.test(j.code)) try { make(`class X { static {\n${j.code}\n} }`) } catch { plain = false }
+          v = plain ? await new Function(...names, '__code', 'return eval(__code)')(...args, j.code) : await (lastLine(j.code) ?? make(wrapped))(...args)
           if (v !== undefined) put([print(v, false)])
         }
         reply({ phase: 'done', value: line ? typeof v === 'boolean' ? String(v) : print(v, false)[0].slice(0, 200) : null, answer: line && typeof v === 'boolean' ? v : null, ...printed() })

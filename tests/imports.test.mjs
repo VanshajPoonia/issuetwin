@@ -57,3 +57,9 @@ test('a part of the package comes from the same release', () => {
   assert.match(code, /const dayjs = m; const utc = __parts\[0\]\.m; const \{ a: b ?\} = __parts\[1\]\.all;/)
   assert.match(code, /require\('dayjs\/plugin\/utc'\)/)
 })
+
+test('a long gap after import takes no time', () => {
+  const start = performance.now()
+  for (const head of ['import', 'import a', 'import a,', 'import { a }', 'import a from']) prepare(`${head}${' '.repeat(1500)}!`, 'dayjs')
+  assert.ok(performance.now() - start < 500)
+})

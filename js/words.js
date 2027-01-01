@@ -7,7 +7,7 @@ export const REASON = {
   slow: 'not finished in 2 seconds',
   slowLoad: 'not loaded in 20 seconds',
   missing: 'jsDelivr does not have it',
-  noPart: part => `it has no ${part} yet`,
+  noPart: part => `it has no ${part}`,
   notBoolean: got => `gave ${got} and not true or false`,
   threw: msg => `threw an error: ${msg}`,
   flood: 'printed too much'
@@ -157,7 +157,7 @@ export function lifeWords({ groups, newest, left, want, seconds, told = false })
 export const letter = i => i < 26 ? String.fromCharCode(65 + i) : String(i + 1)
 
 const times = n => n === 1 ? 'The answer changed once.' : `The answer changed ${n} times.`
-const same = out => out.split('\n').some(l => l.startsWith(STOPPED)) ? 'Your code stops with the same error in every release.' : 'Same answer in every release that could run.'
+const same = out => out.split('\n').some(l => l.startsWith(STOPPED)) ? 'Your code stops with the same error in every release that could run.' : 'Same answer in every release that could run.'
 const answered = groups => !groups.length ? CANNOT : groups.length === 1 ? same(groups[0].out) : times(groups.length - 1)
 
 // The same output has the same letter everywhere on the page. A story never crosses a major version.
@@ -245,28 +245,32 @@ export const LINK = {
   bad: 'This link is broken.'
 }
 export const NEXT = {
-  update: (first, top, major) => first === top ? `It is gone in ${top}. Update and you are done.` : `It is gone since ${first}. The newest ${major}.x is ${top} and it is healthy.`,
-  clean: (major, top) => `${major}.x never had it. The newest one we ran is ${top}.`,
+  update: ({ since, to, sure, open, other }, major) => other ? `The answer you marked is gone ${sure ? 'in' : 'by'} ${since}. It gives another answer now, so check that it is right.`
+    : open ? `It is gone ${sure ? 'in' : 'by'} ${since}. Releases after ${to} could not run, so we can't say for them.`
+    : since === to ? `It is gone ${sure ? 'in' : 'by'} ${to}. Update and you are done.`
+    : `It is gone ${sure ? 'since' : 'by'} ${since}. The newest ${major}.x is ${to} and it is healthy.`,
+  clean: ({ to, some }, major) => `${some ? `We did not see it in any ${major}.x that could run.` : `${major}.x never had it.`} The newest one we ran is ${to}.`,
   install: 'Copy the install command',
   alive: v => `It is still there in ${v}, the newest release.`,
   open: repo => `Open a new issue at ${repo}`,
-  opens: 'GitHub opens with the text filled in. You read it and send it yourself. We copied the text too, in case GitHub shows an empty page.',
-  long: 'The text is too long for a link. We copied it, so paste it there.',
+  opens: 'GitHub opens with the text filled in. You read it and send it yourself. A press copies the text too, in case GitHub shows an empty page.',
+  long: 'The text is too long for a link. A press copies it, so paste it there.',
   look: 'See if somebody filed it already',
   secret: 'Can this bug be used to attack people? Then don\'t file it in public. Report it on the Security page of the repo.',
-  noRepo: 'npm does not say where this package takes its bugs. Copy the text and file it there.',
+  noRepo: 'npm names no GitHub page for the bugs of this package. Copy the text and file it there.',
   major: n => `This is the newest release of an older line. The package is at ${n}.x now.`,
   runMajor: n => `Run it on ${n}.x too`,
-  same: n => `Nothing changes in ${n}.x. The other lines are not checked yet.`,
+  same: 'You can run it on the other lines too.',
   runAll: n => `Run it on all ${n} releases`,
   which: 'Which answer is the bug?',
+  only: 'Is this answer the bug?',
   mark: 'This is the bug',
   unmark: 'Not the bug',
-  every: n => n === 2 ? 'See both answers' : `See all ${n} answers`
+  every: n => n === 1 ? 'See the answer' : n === 2 ? 'See both answers' : `See all ${n} answers`
 }
 export const REPAIR = {
   silent: 'Your code printed nothing.',
-  silentWhy: 'So there is nothing to compare. Add a line at the end with the value you want to see.',
+  silentWhy: 'So there is nothing to compare. Add console.log at the end with the value you want to see.',
   print: name => `Print ${name} at the end`,
   bare: name => `${name} is not defined.`,
   bareWhy: (name, pkg) => `Your code uses ${name} without an import. Does it come from ${pkg}?`,

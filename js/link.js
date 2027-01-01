@@ -15,6 +15,7 @@ export function digest(text) {
 }
 
 export function write({ see, way, pkg, major, from, to, want, codes, bug = [] }) {
+  if (bug.length > 20) return null
   const fields = see === 'life' ? { see, way, pkg, major, ...way === 'true' ? { want } : {} } : { see, pkg, from, to }
   const query = new URLSearchParams(fields)
   for (const code of codes) query.append('code', code)

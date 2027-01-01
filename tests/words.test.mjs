@@ -114,7 +114,7 @@ test('where it changed', () => {
   assert.equal(changed(['a', 'b', 'a', 'b']).headline, 'The answer changed 3 times.')
   assert.equal(changed(['a', 'b']).headline, 'The answer changed once.')
   assert.equal(changed(['a', null, 'a']).headline, 'Same answer in every release that could run.')
-  assert.equal(changed(['Stopped: x', 'Stopped: x']).headline, 'Your code stops with the same error in every release.')
+  assert.equal(changed(['Stopped: x', 'Stopped: x']).headline, 'Your code stops with the same error in every release that could run.')
   assert.equal(changed([null]).headline, "This could not run in any release. So we don't know.")
   const found = changed(['a', 'a', null, 'b', 'a'])
   assert.deepEqual(found.parts[0].map(p => [p.title, p.between]), [['A. 1.0.0 to 1.1.0, 2 releases', ''], ['B. 1.3.0, 1 release', 'Changed somewhere between 1.1.0 and 1.3.0.'], ['A. 1.4.0, 1 release', '']])

@@ -4,6 +4,7 @@ import { NOTHING, NEXT, REPAIR, ASK, title, fence } from './words.js'
 import { el } from './ui.js'
 
 const main = (label, props = {}) => el(props.href ? 'a' : 'button', { className: 'go', ...props.href ? { target: '_blank', rel: 'noreferrer' } : { type: 'button' }, ...props }, label)
+const PAGE = new Set(['document', 'window', 'localStorage', 'navigator', 'await'])
 const panel = (...nodes) => el('div', { className: 'next' }, ...nodes)
 
 // Code that printed nothing, used a name without an import or is false everywhere.
@@ -12,10 +13,12 @@ export function repair({ pkg, source, rows }, runAgain) {
   if (!outs.length) return null
   if (outs.every(o => o === NOTHING)) {
     const last = [...source.matchAll(/^(?:const|let|var)\s+([\w$]+)\s*=/gm)].at(-1)?.[1]
-    return { headline: REPAIR.silent, node: panel(el('p', {}, REPAIR.silentWhy), last ? main(REPAIR.print(last), { onclick: () => runAgain(`${source}\n${last}`) }) : null) }
+    return { headline: REPAIR.silent, node: panel(el('p', {}, REPAIR.silentWhy), last ? main(REPAIR.print(last), { onclick: () => runAgain(`${source}\nconsole.log(${last})`) }) : null) }
   }
   const bare = outs.map(o => /^Stopped: ReferenceError: ([A-Za-z_$][\w$]*) is not defined$/m.exec(o)?.[1])
-  if (bare.every(b => b && b === bare[0])) return { headline: REPAIR.bare(bare[0]), node: panel(el('p', {}, REPAIR.bareWhy(bare[0], pkg)), main(REPAIR.add(bare[0], pkg), { onclick: () => runAgain(`import { ${bare[0]} } from '${pkg}'\n${source}`) })) }
+  // A name the package itself misses, or one only a page has, is not a missing import.
+  const theirs = source.split(/[^\w$]+/).includes(bare[0]) && !PAGE.has(bare[0])
+  if (theirs && bare.every(b => b === bare[0])) return { headline: REPAIR.bare(bare[0]), node: panel(el('p', {}, REPAIR.bareWhy(bare[0], pkg)), main(REPAIR.add(bare[0], pkg), { onclick: () => runAgain(`import { ${bare[0]} } from '${pkg}'\n${source}`) })) }
   return null
 }
 
@@ -29,11 +32,11 @@ export const issueBody = ({ headline, parts, facts, code, run, link }, most) => 
 export function nextStep(step, { job, marked, report, tools, story, run }) {
   const top = marked.at(-1)
   if (step.kind === 'update' || step.kind === 'clean') {
-    const said = step.kind === 'clean' ? NEXT.clean(top.major, step.to) : NEXT.update(step.since, step.to, top.major)
+    const said = step.kind === 'clean' ? NEXT.clean(step, top.major) : NEXT.update(step, top.major)
     return panel(el('p', {}, said), tools.copies(NEXT.install, () => `npm install ${job.pkg}@${step.to}`, 'go'))
   }
   if (step.kind === 'newest') return panel(el('p', {}, NEXT.major(job.newest)), main(NEXT.runMajor(job.newest), { onclick: () => run(String(job.newest)) }))
-  if (step.kind === 'older') return panel(el('p', {}, NEXT.same(top.major)), main(NEXT.runAll(job.every), { onclick: () => run('all') }))
+  if (step.kind === 'older') return panel(el('p', {}, NEXT.same), main(NEXT.runAll(job.every), { onclick: () => run('all') }))
   if (step.kind !== 'file') return null
   const { repo } = job, last = top.rows.at(-1).v
   if (!repo) return panel(el('p', {}, `${NEXT.alive(last)} ${NEXT.noRepo}`))
