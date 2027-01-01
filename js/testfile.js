@@ -19,7 +19,7 @@ function statement(line) {
     } else if ('\'"`'.includes(c)) quote = c
     else if ('([{'.includes(c)) depth++
     else if (')]}'.includes(c)) depth--
-    else if (c === '/' && line[i + 1] === '/') end = i
+    else if (c === '/' && line[i + 1] === '/') { if (line[i - 1] === '\\') return null; end = i }
     else if (c === ';' && !depth && !NOTHING_SAID.test(line.slice(i + 1))) return null
   }
   return depth || quote ? null : line.slice(0, end).replace(/[;\s]+$/, '')
@@ -29,18 +29,18 @@ function statement(line) {
 export function testFile({ pkg, source, good, bad }) {
   const imports = source.match(IMPORT) ?? []
   // require has no place in this file, and the names of our own two imports must be free.
-  if (!packages(source).includes(pkg) || !imports.length || /\brequire\s*\(/.test(source) || imports.some(i => /\b(?:test|assert)\b/.test(i.split(/['"]/)[0]))) return null
+  if (!packages(source).includes(pkg) || !imports.length || /\brequire\s*\(|\bconsole\s*\./.test(source) || imports.some(i => /\b(?:test|assert)\b/.test(i.split(/['"]/)[0]))) return null
   const rest = source.replace(IMPORT, '').replace(/^([ \t]*)export\s+(?:default\s+)?/gm, '$1').split('\n')
   while (rest.length && NOTHING_SAID.test(rest.at(-1))) rest.pop()
   const line = rest.pop() ?? '', last = !NOT_ALONE.test(line) && statement(line)
   const before = rest.findLast(l => !NOTHING_SAID.test(l))?.trimEnd() ?? ''
   if (!last || (!before.endsWith('*/') && GOES_ON.test(statement(before) ?? before))) return null
 
-  const body = [rest.join('\n').replace(/^\s*\n|\s+$/g, ''), `assert.equal(${last}, true)`].filter(Boolean).join('\n')
+  const body = [rest.join('\n').replace(/^\s*\n|\s+$/g, ''), `assert.equal(await (${last}), true)`].filter(Boolean).join('\n')
   // Spaces in front would change a text that runs over several lines.
   const indented = body.includes('`') ? body : body.replace(/^(?=.)/gm, '  ')
   return [
     TEST(good, bad), "import test from 'node:test'", "import assert from 'node:assert/strict'", ...imports.map(i => i.trim()), '',
-    `test('${pkg}', ${/\bawait\b/.test(body) ? 'async ' : ''}() => {`, indented, '})', ''
+    `test('${pkg}', async () => {`, indented, '})', ''
   ].filter((part, i) => i > 0 || part).join('\n')
 }
