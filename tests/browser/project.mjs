@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fake, meta, open, text, frames } from './fake.mjs'
 import { confirm } from '../../tools/confirm.mjs'
+import { PROJECT } from '../../js/words.js'
+
+const bugs = JSON.parse(readFileSync(new URL('../../bugs/checked.json', import.meta.url)))
 
 const lock = packages => JSON.stringify({ lockfileVersion: 3, packages: Object.fromEntries(Object.entries(packages).map(([name, version]) => [`node_modules/${name}`, { version }])) })
 
@@ -30,7 +33,7 @@ export default async function ({ browser, check }) {
     assert.deepEqual(await page.locator('#projectBody > p').allTextContents(), ['We read 3 packages. We have bugs for 2 of them and know nothing about the rest.'])
     const cards = page.locator('#projectBody .cards > li')
     assert.equal(await cards.count(), 2)
-    assert.equal(await cards.first().textContent(), 'A key named __proto__ changes every objectlodash 4.17.15The bug is alive in it.The reportRun it hereChecked on 31 December 2026')
+    assert.equal(await cards.first().textContent(), `A key named __proto__ changes every objectlodash 4.17.15The bug is alive in it.The reportRun it here${PROJECT.checkedOn(bugs.find(bug => bug.pkg === 'lodash').checkedOn)}`)
     assert.equal(await cards.first().locator('a').getAttribute('rel'), 'noreferrer')
     assert.match(await cards.nth(1).textContent(), /minimist 1\.2\.8This bug is not in it\./)
     assert.equal(await look(lock({ lodash: '99.0.0' })), "We can't say for 1 known bug. Read what we found.")
