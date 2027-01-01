@@ -11,7 +11,8 @@ export const REASON = {
   notBoolean: got => `gave ${got} and not true or false`,
   threw: msg => `threw an error: ${msg}`,
   flood: 'printed too much',
-  manyNames: 'it gives out too many names to compare'
+  manyNames: 'it gives out too many names to compare',
+  network: 'the connection stopped'
 }
 export const STOPPED = 'Stopped: '
 export const CUT = 'The output is longer than we show.'
@@ -375,20 +376,91 @@ export const PROJECT = {
   checkedOn: date => `Checked on ${day(date)}`
 }
 
-// None found is said only when the file was read whole and no package we list is open.
-export function projectWords({ found, hits, bugs, skipped }) {
+// Which of our known bugs are in the packages found. Nothing is said about the ones we don't find.
+const counted = hits => {
   const of = (...states) => new Set(hits.filter(h => states.includes(h.state)).map(h => h.entry.id)).size
-  const lives = of('lives'), may = of('mayLive'), open = of('listed', 'unknown', 'notChecked')
-  const read = new Set(found.map(f => f.name)).size, listed = new Set(hits.map(h => h.name)).size
-  const unread = `We could not read ${skipped} ${skipped === 1 ? 'entry' : 'entries'}.`
-  const hit = lives ? `${plural(lives, 'known bug')} ${lives === 1 ? 'lives' : 'live'} in your project.`
+  return { lives: of('lives'), may: of('mayLive'), open: of('listed', 'unknown', 'notChecked') }
+}
+export function knownWords(hits) {
+  const { lives, may, open } = counted(hits)
+  return lives ? `${plural(lives, 'known bug')} ${lives === 1 ? 'lives' : 'live'} in your project.`
     : may ? `${plural(may, 'known bug')} may live in your project.`
       : open ? `We can't say for ${plural(open, 'known bug')}. Read what we found.` : ''
-  const headline = hit || (skipped ? `We can't say. ${unread}`
-    : read ? `None of our ${bugs} bugs was found. That does not mean your project is safe.` : 'We found no packages in this file.')
-  const facts = [
-    read > 0 && `We read ${plural(read, 'package')}. We have bugs for ${listed} of them and know nothing about the rest.`,
-    hit && skipped > 0 && unread
+}
+export function rowBugs(hits) {
+  const { lives, may, open } = counted(hits)
+  return lives ? plural(lives, 'known bug') : may ? `${plural(may, 'known bug')} may be in it.` : open ? `We can't say for ${plural(open, 'known bug')}.` : ''
+}
+
+// My project: what updating breaks. A row that did not run in both releases says what is unknown.
+export const PACKAGES = {
+  see: 'npm and jsDelivr see which packages you ask for.',
+  will: n => n === 1 ? 'We will ask for this name. Press it to leave it out.' : `We will ask for these ${n} names. Press one to leave it out.`,
+  none: 'You left every name out, so there is nothing to ask for.',
+  leave: name => `Leave out ${name}`,
+  notAsked: names => `Not asked for: ${names.join(', ')}. They don't come from npm or we can't tell which release you have.`,
+  over: n => `We check 60 at most. ${n} more ${n === 1 ? 'is' : 'are'} not asked for.`,
+  manifest: 'Paste your package.json too, so we know which packages are yours.',
+  notManifest: 'The second file is not a package.json.',
+  noDeps: 'This file names no package of yours.',
+  running: 'Checking your packages',
+  progress: (done, total) => `${done} of ${total} checked`,
+  stopped: {
+    npm: 'npm asks us to slow down.',
+    jsdelivr: 'jsDelivr asks us to slow down.',
+    network: 'The connection stopped.',
+    noBox: 'The closed box did not open, so nothing was run. Try again.'
+  },
+  line: 'Check a line',
+  names: n => `See all ${n} names`,
+  unread: n => `We could not read ${n} ${n === 1 ? 'entry' : 'entries'}.`,
+  from: 'Where a row says from, we took the oldest release your range allows. A lockfile shows the one you have.',
+  main: 'We compare what each package itself gives out. A name can have moved to a part of the package.',
+  close: 'A name that stays can still behave in another way. Only running your own code shows that.',
+  deep: 'Known bugs in the rest of your file'
+}
+
+const NPM = {
+  unknown: 'npm does not know it.',
+  badName: 'That is not a package name.',
+  busy: 'npm did not answer.',
+  network: "We can't reach npm.",
+  tooBig: 'It is too big to read in a browser.',
+  noStable: 'It has no finished release yet.'
+}
+
+export function rowSaid({ dep, have, want, state, why, gone }) {
+  const name = dep.name, from = dep.version ? '' : 'from '
+  if (state === 'wait') return `${name}, not checked yet.`
+  if (state === 'npm') return `${name}. ${NPM[why]}`
+  if (state === 'unfit') return `${name}. npm has no release that fits ${dep.range}.`
+  if (state === 'missing') return `${name}. npm has no ${have} of it.`
+  if (state === 'newest') return `${name}, ${from}${have}. You have the newest one.`
+  const span = `${name}, ${from}${have} to ${want}.`
+  if (state === 'gone') return `${span} ${gone.length === 1 ? '1 name is gone.' : `${gone.length} names are gone.`}`
+  if (state === 'same') return `${span} Nothing is gone.`
+  if (state === 'bare') return `${span} It gives out no names, so there is nothing to compare.`
+  const failed = why.every(w => w === REASON.noBrowser) ? 'Could not run in a browser.'
+    : `Could not compare.${[have, want].map((v, i) => why[i] ? ` ${v}: ${why[i]}.` : '').join('')}`
+  return `${span} ${failed} We don't know what is gone.`
+}
+
+const UNSURE = ['npm', 'unfit', 'missing', 'bare']
+
+export function packagesSaid(rows) {
+  const count = (...states) => rows.filter(r => states.includes(r.state)).length
+  const total = rows.length, done = total - count('wait')
+  const gone = count('gone'), same = count('same'), newest = count('newest'), stuck = count('stuck'), unsure = count(...UNSURE)
+  const rest = [
+    same && `${same} ${same === 1 ? 'loses' : 'lose'} nothing.`,
+    newest && `${newest} ${newest === 1 ? 'has' : 'have'} the newest release already.`,
+    stuck && `${stuck} could not run.`,
+    unsure && `We can't say for ${unsure}.`
   ].filter(Boolean)
-  return { headline, facts }
+  if (done < total) {
+    const said = [gone && `${gone} ${gone === 1 ? 'loses' : 'lose'} names.`, ...rest].filter(Boolean).join(' ')
+    return { headline: `${done} of ${total} checked.`, facts: said ? [said] : [] }
+  }
+  const lead = `${gone} of ${plural(total, 'package')} ${gone === 1 || total === 1 ? 'loses' : 'lose'} names.`
+  return { headline: [lead, ...rest].join(' '), facts: [] }
 }

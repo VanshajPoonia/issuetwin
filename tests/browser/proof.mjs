@@ -1,6 +1,6 @@
 // No claim is made before the answers that matter came out the same twice.
 import assert from 'node:assert/strict'
-import { fake, meta, open, run, settled, text } from './fake.mjs'
+import { fake, meta, open, run, settled, text, byHand } from './fake.mjs'
 
 const RANDOM = 'This code gives a different answer each time.'
 const list = n => Array.from({ length: n }, (_, i) => `1.0.${i}`)
@@ -86,7 +86,7 @@ export default async function ({ browser, check }) {
 
   await check('update: the ends and the breaking release run again', async () => {
     const press = async page => {
-      await page.click('nav a[data-see="update"]')
+      await byHand(page)
       await page.fill('#updatePkg', 'jar')
       await page.fill('#updateFrom', '1.0.0')
       await page.fill('#updateLines textarea', 'm.v')
@@ -136,7 +136,7 @@ export default async function ({ browser, check }) {
 
   await check('update: stopped or too slow in the second run', async () => {
     const press = async page => {
-      await page.click('nav a[data-see="update"]')
+      await byHand(page)
       await page.fill('#updatePkg', 'jar')
       await page.fill('#updateFrom', '1.0.0')
       await page.fill('#updateLines textarea', 'm.v')
@@ -176,7 +176,7 @@ export default async function ({ browser, check }) {
 
   await check('update: the chosen releases run 5 times more and stop at the first difference', async () => {
     const press = async page => {
-      await page.click('nav a[data-see="update"]')
+      await byHand(page)
       await page.fill('#updatePkg', 'jar')
       await page.fill('#updateFrom', '1.0.0')
       await page.fill('#updateLines textarea', 'm.v')

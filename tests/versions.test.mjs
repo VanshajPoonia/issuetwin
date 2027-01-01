@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { stable, parse, compare, inRange } from '../js/versions.js'
+import { stable, parse, compare, inRange, newest } from '../js/versions.js'
 
 test('stable and parse', () => {
   assert.ok(stable('1.2.3'))
@@ -43,4 +43,14 @@ test('a range we cannot read is null', () => {
 
 test('only stable versions fit', () => {
   assert.equal(inRange('1.0.0-beta', '*'), false)
+})
+
+test('the newest one is the latest tag, or the highest when you are past the tag', () => {
+  const rows = ['1.0.0', '2.0.0', '3.0.0'].map(v => ({ v }))
+  assert.equal(newest({ rows, latest: '2.0.0' }, '1.0.0'), '2.0.0')
+  assert.equal(newest({ rows, latest: '2.0.0' }, '2.0.0'), '2.0.0')
+  assert.equal(newest({ rows, latest: '2.0.0' }, '2.5.0'), '3.0.0')
+  assert.equal(newest({ rows, latest: null }, '1.0.0'), '3.0.0')
+  // A release taken off npm is not offered.
+  assert.equal(newest({ rows: [...rows, { v: '4.0.0', gone: true }], latest: null }, '1.0.0'), '3.0.0')
 })

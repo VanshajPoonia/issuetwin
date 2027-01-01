@@ -177,20 +177,53 @@ test('the copy text', () => {
   assert.equal(words.LINK.bad, 'This link is broken.')
 })
 
-const hit = (state, id = 'a', name = 'lodash') => ({ state, name, entry: { id } })
-const project = (hits, options = {}) => words.projectWords({ found: hits, hits, bugs: 3, skipped: 0, ...options })
+const hit = (state, id = 'a') => ({ state, entry: { id } })
 
-test('the project sentences', () => {
-  assert.equal(project([hit('lives')]).headline, '1 known bug lives in your project.')
-  assert.equal(project([hit('lives'), hit('lives'), hit('lives', 'b', 'dayjs')]).headline, '2 known bugs live in your project.')
-  assert.equal(project([hit('mayLive'), hit('healthy', 'b')]).headline, '1 known bug may live in your project.')
-  assert.equal(project([hit('notChecked')]).headline, "We can't say for 1 known bug. Read what we found.")
-  assert.equal(project([hit('healthy')]).headline, 'None of our 3 bugs was found. That does not mean your project is safe.')
-  const found = Array.from({ length: 812 }, (_, i) => ({ name: `p${i}` }))
-  assert.deepEqual(project([hit('lives', 'a', 'p1'), hit('lives', 'b', 'p2'), hit('lives', 'c', 'p3')], { found }).facts, ['We read 812 packages. We have bugs for 3 of them and know nothing about the rest.'])
-  assert.equal(project([hit('lives')], { skipped: 2 }).facts[1], 'We could not read 2 entries.')
+test('the known bug sentences never say a project is clear', () => {
+  assert.equal(words.knownWords([hit('lives')]), '1 known bug lives in your project.')
+  assert.equal(words.knownWords([hit('lives'), hit('lives'), hit('lives', 'b')]), '2 known bugs live in your project.')
+  assert.equal(words.knownWords([hit('mayLive'), hit('healthy', 'b')]), '1 known bug may live in your project.')
+  assert.equal(words.knownWords([hit('notChecked')]), "We can't say for 1 known bug. Read what we found.")
+  assert.equal(words.knownWords([hit('healthy')]), '')
+  assert.equal(words.knownWords([]), '')
+  assert.equal(words.rowBugs([hit('lives')]), '1 known bug')
+  assert.equal(words.rowBugs([hit('mayLive')]), '1 known bug may be in it.')
+  assert.equal(words.rowBugs([hit('unknown'), hit('listed', 'b')]), "We can't say for 2 known bugs.")
+  assert.equal(words.rowBugs([hit('healthy')]), '')
   for (const text of [...Object.values(words.PROJECT.states), words.PROJECT.noList, words.PROJECT.checkedOn('2026-12-31')]) plain(text, 'project')
   assert.equal(words.PROJECT.checkedOn('2026-12-31'), 'Checked on 31 December 2026')
+})
+
+const pack = (state, extra = {}) => ({ dep: { name: 'zod', range: '^3.22.4', version: '3.22.4' }, have: '3.22.4', want: '4.1.5', state, why: ['', ''], gone: [], ...extra })
+const ranged = { dep: { name: 'zod', range: '^3.22.4', version: '' } }
+
+test('one row, one sentence', () => {
+  const said = (state, extra) => words.rowSaid(pack(state, extra))
+  assert.equal(said('gone', { gone: ['a', 'b'] }), 'zod, 3.22.4 to 4.1.5. 2 names are gone.')
+  assert.equal(said('gone', { gone: ['a'], ...ranged }), 'zod, from 3.22.4 to 4.1.5. 1 name is gone.')
+  assert.equal(said('same'), 'zod, 3.22.4 to 4.1.5. Nothing is gone.')
+  assert.equal(said('newest', ranged), 'zod, from 3.22.4. You have the newest one.')
+  assert.equal(said('wait'), 'zod, not checked yet.')
+  const none = words.REASON.noBrowser
+  assert.equal(said('stuck', { why: [none, none] }), "zod, 3.22.4 to 4.1.5. Could not run in a browser. We don't know what is gone.")
+  assert.equal(said('stuck', { why: ['', none] }), "zod, 3.22.4 to 4.1.5. Could not compare. 4.1.5: no browser build. We don't know what is gone.")
+  assert.equal(said('stuck', { why: [words.REASON.gone, words.REASON.slow] }), "zod, 3.22.4 to 4.1.5. Could not compare. 3.22.4: taken off npm. 4.1.5: not finished in 2 seconds. We don't know what is gone.")
+  assert.equal(said('bare'), 'zod, 3.22.4 to 4.1.5. It gives out no names, so there is nothing to compare.')
+  assert.equal(said('unfit', ranged), 'zod. npm has no release that fits ^3.22.4.')
+  assert.equal(said('missing'), 'zod. npm has no 3.22.4 of it.')
+  assert.equal(said('npm', { why: 'unknown' }), 'zod. npm does not know it.')
+  for (const code of Object.keys(words.ERROR)) assert.match(said('npm', { why: code }), /^zod\. \p{Lu}.*\.$|^zod\. npm .*\.$/u, code)
+})
+
+const many = list => words.packagesSaid(list.map(state => pack(state)))
+
+test('the summary claims only what ran', () => {
+  assert.deepEqual(many(['gone', 'gone', 'gone', ...Array(7).fill('same'), 'stuck', 'stuck']), { headline: '3 of 12 packages lose names. 7 lose nothing. 2 could not run.', facts: [] })
+  assert.equal(many(['gone', 'same', 'newest', 'newest', 'npm', 'unfit', 'missing', 'bare']).headline, '1 of 8 packages loses names. 1 loses nothing. 2 have the newest release already. We can\'t say for 4.')
+  assert.equal(many(['same']).headline, '0 of 1 package loses names. 1 loses nothing.')
+  assert.equal(many(['stuck', 'newest']).headline, '0 of 2 packages lose names. 1 has the newest release already. 1 could not run.')
+  assert.deepEqual(many(['gone', 'same', 'same', 'wait', 'wait']), { headline: '3 of 5 checked.', facts: ['1 loses names. 2 lose nothing.'] })
+  assert.deepEqual(many(['wait', 'wait']), { headline: '0 of 2 checked.', facts: [] })
 })
 
 test('a release still waiting allows no claim about every release', () => {
@@ -226,16 +259,6 @@ test('several majors count only the ones with a known end', () => {
   assert.equal(majors('ob', 'oo', 'obn'), "Alive in 1 of 2 major versions. We can't say for 1 more.")
 })
 
-test('none of our bugs is said only when the whole file was read', () => {
-  const none = 'None of our 3 bugs was found. That does not mean your project is safe.'
-  assert.equal(project([hit('healthy')]).headline, none)
-  assert.equal(project([], { found: [{ name: 'x' }] }).headline, none)
-  assert.equal(project([], { found: [{ name: 'x' }], skipped: 2 }).headline, "We can't say. We could not read 2 entries.")
-  assert.deepEqual(project([hit('healthy')], { skipped: 1 }), { headline: "We can't say. We could not read 1 entry.", facts: ['We read 1 package. We have bugs for 1 of them and know nothing about the rest.'] })
-  assert.deepEqual(project([], { skipped: 2 }), { headline: "We can't say. We could not read 2 entries.", facts: [] })
-  assert.deepEqual(project([]), { headline: 'We found no packages in this file.', facts: [] })
-})
-
 test('a long output says so in the copy text too', () => {
   const two = outs(['a', 'a'])
   two.rows[1] = { ...two.rows[1], cut: true, hash: '2' }
@@ -247,6 +270,10 @@ test('a long output says so in the copy text too', () => {
 })
 
 test('a file we cannot read and an import in a line', () => {
+  for (const text of [words.PACKAGES.close, words.PACKAGES.main, words.PACKAGES.from, words.PACKAGES.see, words.PACKAGES.manifest, ...Object.values(words.PACKAGES.stopped)]) {
+    plain(text, 'packages')
+    assert.doesNotMatch(text, /\bsafe\b/i)
+  }
   assert.equal(words.PROJECT.problems.unknown, "We can't read this file yet. We can read package.json, package-lock.json, yarn.lock and pnpm-lock.yaml.")
   assert.equal(words.refusal({ problem: 'line' }), 'Leave the import out. The package is already there as m.')
 })
@@ -255,6 +282,7 @@ test('the first visitor words', () => {
   assert.deepEqual(words.EMPTY, { line: 'Fill in the package and the line first.', code: 'Paste your code first.', pkg: 'Type the name of the package. We found no import in your code.', have: 'Fill in the version you have first.' })
   assert.equal(words.UPDATE.newest, 'You already have the newest one.')
   assert.equal(words.PROJECT.states.healthy, 'This bug is not in it.')
+  assert.equal(words.PACKAGES.close, 'A name that stays can still behave in another way. Only running your own code shows that.')
 })
 
 test('what is said when the second run did not finish', () => {

@@ -201,3 +201,19 @@ pre { font: 14px/1.5 var(--mono); background: var(--code); padding: 12px 14px; w
   .github { grid-area: 7 / 1; align-self: start }
   #life .shelf { grid-area: 4 / 2 / span 4 }
 }
+
+/* My project: one row for each package. */
+.by, .back { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; color: inherit; font-size: 15px; font-weight: 600 }
+.asking { display: flex; flex-direction: column; gap: 8px; font-size: 14px }
+.asking:empty, .packages:empty { display: none }
+.asking ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px }
+.asking button { padding-inline: 12px; background: var(--field); font: 14px var(--mono); overflow-wrap: anywhere }
+.asking button::after { content: " \00d7" }
+.asking button[aria-pressed="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); text-decoration: line-through }
+.asking button:hover { background: var(--glass) }
+.what { font-size: 18px; overflow-wrap: anywhere }
+.packages button { margin-top: 8px }
+.gone { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+.gone li { padding: 2px 8px; background: var(--code); font: 14px/1.5 var(--mono); overflow-wrap: anywhere }
+.bugs > p { margin-top: 10px; font-weight: 700 }
+.bugs .cards > li { padding-block: 6px; border: 0 }

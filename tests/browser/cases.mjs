@@ -1,6 +1,6 @@
 // The five edge cases against a fake npm and a fake jsDelivr.
 import assert from 'node:assert/strict'
-import { fake, meta, open, run, settled, text, frames } from './fake.mjs'
+import { fake, meta, open, run, settled, text, frames, byHand } from './fake.mjs'
 
 const list = (n, major = 1) => Array.from({ length: n }, (_, i) => `${major}.0.${i}`)
 const gives = value => `export default () => ${value}`
@@ -142,7 +142,7 @@ export default async function ({ browser, check }) {
 
   await check('update: ends first, the middle only for a line that changed', async () => {
     const { context, page, net } = await setup({ jar: meta(list(8)) }, (pkg, v) => `export default () => ${n(v)}`)
-    await page.click('nav a[data-see="update"]')
+    await byHand(page)
     await page.fill('#updatePkg', 'jar')
     await page.fill('#updateFrom', '1.0.1')
     await page.fill('#updateLines textarea', 'm() < 5')
@@ -223,7 +223,7 @@ export default async function ({ browser, check }) {
     await run(page, { pkg: 'jar', code: 'm() === true' })
     await page.waitForTimeout(600)
     assert.equal(await frames(page), 1)
-    await page.click('nav a[data-see="update"]')
+    await byHand(page)
     await page.waitForSelector('#update h1', { state: 'visible' })
     counts.push(await frames(page))
     assert.deepEqual(counts, [0, 0, 0, 0])

@@ -16,7 +16,9 @@ export async function fake(context, { packages, release }) {
     seen.push(url.href)
     if (url.host === '127.0.0.1:8940') return route.continue()
     if (url.host === 'registry.npmjs.org') {
-      const found = packages[decodeURIComponent(url.pathname.slice(1))]
+      const name = decodeURIComponent(url.pathname.slice(1)), found = Object.hasOwn(packages, name) ? packages[name] : null
+      // A number stands for the status npm answers with.
+      if (typeof found === 'number') return route.fulfill({ status: found, headers: CORS, body: '' })
       return route.fulfill({ status: found ? 200 : 404, headers: CORS, contentType: 'application/json', body: JSON.stringify(found ?? { error: 'Not found' }) })
     }
     const at = /^\/npm\/((?:@[^/]+\/)?[^@/]+)@([^@/]+)\/(?:(.+)\/)?\+esm$/.exec(url.pathname)
@@ -54,6 +56,12 @@ export async function run(page, { pkg, code }) {
   await page.fill('#lifePkg', pkg)
   await page.fill('#lifeCode', code)
   await page.click('#lifeGo')
+}
+
+// The form for one package and your own line sits inside My project.
+export const byHand = async page => {
+  await page.click('nav a[data-see="project"]')
+  await page.click('#projectByHand')
 }
 
 // Waits until the button of a section is no longer Stop.

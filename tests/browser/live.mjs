@@ -1,6 +1,6 @@
 // The real npm and the real jsDelivr. Nothing else outside this machine is allowed.
 import assert from 'node:assert/strict'
-import { open, settled, text } from './fake.mjs'
+import { open, settled, text, byHand } from './fake.mjs'
 
 const ALLOWED = /^(http:\/\/127\.0\.0\.1:8940|https:\/\/registry\.npmjs\.org|https:\/\/cdn\.jsdelivr\.net)\//
 
@@ -63,7 +63,7 @@ export default async function ({ browser, check }) {
   })
 
   await live('update lodash 4.16.6 to 4.17.0', async page => {
-    await page.click('nav a[data-see="update"]')
+    await byHand(page)
     await page.fill('#updatePkg', 'lodash')
     await page.fill('#updateFrom', '4.16.6')
     await page.fill('#updateTo', '4.17.0')

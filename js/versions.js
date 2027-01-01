@@ -35,6 +35,12 @@ export function compare(a, b) {
   return comparePre(x.pre, y.pre)
 }
 
+// rows: npm's finished releases, oldest first. latest: the tag npm calls latest.
+export function newest({ rows, latest }, have) {
+  const top = rows.findLast(r => !r.gone).v, tagged = rows.some(r => r.v === latest && !r.gone) ? latest : top
+  return parse(have) && compare(tagged, have) >= 0 ? tagged : top
+}
+
 const ANY = () => true
 const NONE = () => false
 

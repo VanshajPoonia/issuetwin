@@ -1,11 +1,11 @@
 // Both widths, keyboard only, reduced motion and contrast. Screenshots go to shots/.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-import { fake, meta, open, settled, text, frames } from './fake.mjs'
+import { fake, meta, open, settled, text, frames, byHand } from './fake.mjs'
 
 const SIZES = { wide: { viewport: { width: 1280, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
 const ALLOWED = /^(http:\/\/127\.0\.0\.1:8940|https:\/\/registry\.npmjs\.org|https:\/\/cdn\.jsdelivr\.net)\//
-const LOCK = JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/lodash': { version: '4.17.15' }, 'node_modules/minimist': { version: '1.2.8' }, 'node_modules/dayjs': { version: '1.5.20' } } })
+const LOCK = JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies: { lodash: '^4.17.15', minimist: '^1.2.8', dayjs: '^1.5.20' } }, 'node_modules/lodash': { version: '4.17.15' }, 'node_modules/minimist': { version: '1.2.8' }, 'node_modules/dayjs': { version: '1.5.20' } } })
 
 const PARTS = {
   life: { button: '#lifeGo', go: async page => { await page.fill('#lifePkg', 'lodash'); await page.fill('#lifeCode', "m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1") } },
@@ -18,7 +18,7 @@ const PARTS = {
       await page.fill('#updateLines textarea', "m.pick({ 'a.b': 1, a: { b: 2 } }, 'a.b')['a.b'] === 1")
     }
   },
-  project: { button: '#project button.main', go: async page => page.fill('#projectText', LOCK) }
+  project: { button: '#projectGo', go: async page => page.fill('#projectText', LOCK) }
 }
 
 // Every visible thing you can press is at least 44 px high.
@@ -59,7 +59,8 @@ export default async function ({ browser, check }) {
       const { page, errors } = await open(context)
       const notes = []
       for (const [name, part] of Object.entries(PARTS)) {
-        if (name !== 'life') await page.click(`nav a[data-see="${name}"]`)
+        if (name === 'update') await byHand(page)
+        if (name === 'project') await page.click('nav a[data-see="project"]')
         await page.waitForTimeout(150)
         const look = async when => {
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${when} is too wide`)
@@ -67,7 +68,8 @@ export default async function ({ browser, check }) {
           const [ratio, where] = await contrast(page)
           assert.ok(ratio >= 4.5, `${name} ${when} contrast ${ratio} at ${where}`)
           await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0) })
-          if (size === 'phone') {
+          // With a result the bar of My project stays put and the next step is on a row.
+          if (size === 'phone' && !(name === 'project' && when === 'after')) {
             const box = await page.locator(part.button).boundingBox(), middle = box.y + box.height / 2
             assert.ok(middle > 844 * 2 / 3 && middle < 844, `${name} ${when} main button at ${Math.round(middle)} of 844`)
             notes.push(`${name} ${when} button at ${Math.round(middle)}`)
@@ -94,14 +96,14 @@ export default async function ({ browser, check }) {
         await look('before')
         await part.go(page)
         await page.click(part.button)
-        await page.waitForFunction(name => document.querySelector(`#${name}Say`).textContent && !/^Opening/.test(document.querySelector(`#${name}Say`).textContent), name, { timeout: 60000 })
+        await page.waitForFunction(name => document.querySelector(`#${name}Say`).textContent && !/^(Opening|Checking)/.test(document.querySelector(`#${name}Say`).textContent), name, { timeout: 60000 })
         await settled(page, part.button)
         const ratio = await look('after')
         if (size === 'phone') {
           // The button is drawn under the results, so Tab reaches it after them. In part 1 it stands above them, so the GitHub part comes next.
           await page.locator(`#${name} .results button`).last().focus()
           await page.keyboard.press('Tab')
-          assert.equal(await page.evaluate(() => document.activeElement.id === 'readme' ? 'readme' : document.activeElement.className), name === 'life' ? 'readme' : 'main', `${name}: Tab order does not follow the screen`)
+          assert.equal(await page.evaluate(() => document.activeElement.id === 'readme' ? 'readme' : document.activeElement.className), { life: 'readme', update: 'main', project: '' }[name], `${name}: Tab order does not follow the screen`)
         }
         notes.push(`${name} "${await text(page, `#${name}Say`)}" lowest contrast ${ratio.toFixed(1)}`)
       }
@@ -170,7 +172,10 @@ export default async function ({ browser, check }) {
     await page.keyboard.type('pick()')
     await tab(/^Run it$/)
     const life = await runStopRunCopy('life')
-    await tab(/^Update$/, 'Shift+Tab')
+    await tab(/^My project$/, 'Shift+Tab')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.activeElement.textContent === 'What does updating break?')
+    await tab(/^Check one package with a line of your own$/)
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.activeElement.textContent === 'Will this update break me?')
     await tab(/^updatePkg$/)
@@ -184,13 +189,14 @@ export default async function ({ browser, check }) {
 
     await tab(/^My project$/, 'Shift+Tab')
     await page.keyboard.press('Enter')
-    await page.waitForFunction(() => document.activeElement.textContent === 'Which known bugs live in my project?')
+    await page.waitForFunction(() => document.activeElement.textContent === 'What does updating break?')
     await tab(/^projectText$/)
     await page.keyboard.insertText(LOCK)
-    await tab(/^Look for bugs$/)
+    await tab(/^Check my packages$/)
     await page.keyboard.press('Enter')
-    await page.waitForFunction(() => document.querySelector('#projectSay').textContent)
-    assert.equal(await focused(), 'Look for bugs')
+    await page.waitForFunction(() => document.querySelector('#projectClose').checkVisibility())
+    // The same button, and the focus stayed on it.
+    assert.equal(await focused(), 'Check my packages')
     await tab(/^The report$/)
     await tab(/^Run it here$/)
     await page.keyboard.press('Enter')

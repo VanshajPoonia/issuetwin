@@ -15,7 +15,9 @@ function open(focus) {
   // A new link replaces what its section was doing. Any other move only stops it.
   for (const [id, page] of Object.entries(PAGES)) page.stop(link && id === see ? 'replaced' : undefined)
   for (const id of SECTIONS) document.getElementById(id).hidden = id !== see
-  for (const a of document.querySelectorAll('nav a')) a.dataset.see === see ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
+  // One package by hand is part of My project.
+  const tab = see === 'update' ? 'project' : see
+  for (const a of document.querySelectorAll('nav a')) a.dataset.see === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   for (const banner of document.querySelectorAll('.banner')) banner.hidden = true
   PAGES[see].shown?.()
   document.getElementById(`${see}Sample`).hidden = Boolean(link)

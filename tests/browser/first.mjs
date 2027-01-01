@@ -1,6 +1,6 @@
 // What somebody sees the first time: what to press, where the answer is and what is missing.
 import assert from 'node:assert/strict'
-import { fake, meta, open, settled, text } from './fake.mjs'
+import { fake, meta, open, settled, text, byHand } from './fake.mjs'
 
 const SIZES = { wide: { viewport: { width: 1280, height: 720 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
 const list = n => Array.from({ length: n }, (_, i) => `4.0.${i}`)
@@ -49,7 +49,7 @@ export default async function ({ browser, check }) {
 
   await check('the update example fills the form and does not run', async () => {
     const { context, page, net } = await setup()
-    await page.click('nav a[data-see="update"]')
+    await byHand(page)
     assert.deepEqual(await page.locator('#update .examples > *').allTextContents(), ['Try a real one', 'lodash: a dot in a name'])
     await page.click('#update .examples button')
     assert.deepEqual([await page.inputValue('#updatePkg'), await page.inputValue('#updateFrom'), await page.inputValue('#updateTo')], ['lodash', '4.16.6', '4.17.0'])
@@ -124,7 +124,7 @@ export default async function ({ browser, check }) {
     assert.equal(await text(page, '#life .bar [role="alert"]'), '', 'typing takes it away')
     await page.click('#lifeGo')
     assert.deepEqual([await text(page, '#life .bar [role="alert"]'), await focused()], [NO_NAME, 'lifePkg'])
-    await page.click('nav a[data-see="update"]')
+    await byHand(page)
     await page.click('#updateGo')
     assert.deepEqual([await text(page, '#update .bar [role="alert"]'), await focused()], [EMPTY, 'updatePkg'])
     await page.fill('#updatePkg', 'jar')
@@ -138,7 +138,7 @@ export default async function ({ browser, check }) {
     const context = await browser.newContext()
     await fake(context, { packages: { jar: meta(['1.0.0', '2.0.0', '1.5.0']), old: meta(['2.0.0', '1.5.0']) }, release: () => 'export default 1' })
     const { page } = await open(context)
-    await page.click('nav a[data-see="update"]')
+    await byHand(page)
     const press = async (pkg, from, to = '') => {
       await page.fill('#updatePkg', pkg)
       await page.fill('#updateFrom', from)

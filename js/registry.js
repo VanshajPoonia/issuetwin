@@ -33,7 +33,7 @@ export async function load(name, { signal } = {}) {
   try {
     const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2F')}`, { signal: signal ? AbortSignal.any([signal, limit]) : limit })
     if (response.status === 404) throw fail('unknown')
-    if (!response.ok) throw fail('busy')
+    if (!response.ok) throw Object.assign(fail('busy'), { status: response.status })
     meta = JSON.parse(await read(response))
   } catch (e) {
     if (signal?.aborted || typeof e.code === 'string') throw e

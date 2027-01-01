@@ -26,7 +26,6 @@
   <img class="logo" src="img/word.webp" width="178" height="38" alt="issuetwin">
   <nav>
     <a href="#see=life" data-see="life">Find the release</a>
-    <a href="#see=update" data-see="update">Update</a>
     <a href="#see=project" data-see="project">My project</a>
   </nav>
 </header>
@@ -75,6 +74,7 @@
     <p class="lead">Write what must stay true. We run it on your version and on the new one.</p>
     <p class="banner" hidden></p>
     <form id="updateForm" novalidate>
+      <a class="back" href="#see=project">Back to my project</a>
       <div class="examples" role="group" aria-labelledby="tryUpdate">
         <p id="tryUpdate">Try a real one</p>
         <button type="button" class="quiet" id="updateExample">lodash: a dot in a name</button>
@@ -104,21 +104,32 @@
   </section>
 
   <section id="project" hidden>
-    <h1 tabindex="-1">Which known bugs live in my project?</h1>
-    <p class="lead">Paste your lockfile or package.json. It stays on this device.</p>
+    <h1 tabindex="-1">What does updating break?</h1>
+    <p class="lead">Paste your package.json or lockfile. It stays on this device. We load both releases of each package and compare.</p>
     <p class="banner" hidden></p>
     <form id="projectForm" novalidate>
-      <p>Our list is small. It holds 3 bugs in lodash, minimist and dayjs.</p>
-      <label class="sr" for="projectText">Lockfile or package.json</label>
+      <label class="sr" for="projectText">package.json or lockfile</label>
       <textarea id="projectText" class="paste" autocapitalize="off" spellcheck="false"></textarea>
       <div><button type="button" class="quiet" id="projectChoose">Choose a file</button></div>
       <input type="file" id="projectFile" hidden>
+      <div class="field" id="projectSecond" hidden>
+        <label for="projectManifest">Paste your package.json too, so we know which packages are yours.</label>
+        <textarea id="projectManifest" class="paste" autocapitalize="off" spellcheck="false"></textarea>
+        <div><button type="button" class="quiet" id="projectChooseManifest">Choose your package.json</button></div>
+      </div>
+      <p class="help" id="projectSee">npm and jsDelivr see which packages you ask for.</p>
+      <div class="asking" id="projectAsk"></div>
+      <p class="help">We also look for known bugs. Our list is small. It holds 3 bugs in lodash, minimist and dayjs.</p>
+      <a class="by" id="projectByHand" href="#see=update">Check one package with a line of your own</a>
     </form>
-    <div class="bar"><button class="main" type="submit" form="projectForm">Look for bugs</button></div>
+    <div class="bar"><p class="need" role="alert" id="projectNeed"></p><button class="main" type="submit" form="projectForm" id="projectGo">Check my packages</button></div>
     <div class="shelf">
       <div class="results">
         <p class="say" role="status" id="projectSay"></p>
         <div class="results" id="projectBody"></div>
+        <ol class="cards packages" id="projectRows"></ol>
+        <div class="results" id="projectDeep"></div>
+        <p class="key" id="projectClose" hidden></p>
       </div>
       <div class="sample" id="projectSample"></div>
     </div>

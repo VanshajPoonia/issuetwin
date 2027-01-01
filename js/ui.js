@@ -84,9 +84,9 @@ export async function recheck(job, before, signal) {
   return { ...end, differs, unsure: !done ? '' : among(SLOW) ? AGAIN.slow : among(ABSENT) ? AGAIN.gone : '' }
 }
 
-// The headline comes just under the top unless it and the first jars are in view. A bar that sticks takes the bottom.
+// The headline comes just under the top unless it and the first jars or row are in view. A bar that sticks takes the bottom.
 export function reveal(node) {
-  const section = node.closest('section'), bar = section.querySelector('.bar'), last = section.querySelector('.results .jars li') ?? node
+  const section = node.closest('section'), bar = section.querySelector('.bar'), last = section.querySelector('.results .jars li, .results .packages > li') ?? node
   const floor = innerHeight - (getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0)
   if (node.getBoundingClientRect().top >= 0 && last.getBoundingClientRect().bottom <= floor) return
   node.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
