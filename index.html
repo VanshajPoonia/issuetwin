@@ -109,12 +109,12 @@
     <p class="banner" hidden></p>
     <form id="projectForm" novalidate>
       <label class="sr" for="projectText">package.json or lockfile</label>
-      <textarea id="projectText" class="paste" autocapitalize="off" spellcheck="false"></textarea>
+      <textarea id="projectText" class="paste" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <div><button type="button" class="quiet" id="projectChoose">Choose a file</button></div>
       <input type="file" id="projectFile" hidden>
       <div class="field" id="projectSecond" hidden>
         <label for="projectManifest">Paste your package.json too, so we know which packages are yours.</label>
-        <textarea id="projectManifest" class="paste" autocapitalize="off" spellcheck="false"></textarea>
+        <textarea id="projectManifest" class="paste" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <div><button type="button" class="quiet" id="projectChooseManifest">Choose your package.json</button></div>
       </div>
       <p class="help" id="projectSee">npm and jsDelivr see which packages you ask for.</p>

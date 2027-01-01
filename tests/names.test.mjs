@@ -22,3 +22,9 @@ test('only import lines say what you use', () => {
   assert.deepEqual(used("import { late } from 'zod/v4'"), { 'zod/v4': 'late' })
   assert.deepEqual(used(''), {})
 })
+
+test('a long run of spaces does not hold up the page', () => {
+  const from = performance.now()
+  usedNames(`import a${' '.repeat(5000)}`)
+  assert.ok(performance.now() - from < 500)
+})

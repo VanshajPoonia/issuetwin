@@ -10,7 +10,7 @@ import { fill } from './life.js'
 import { fill as fillUpdate } from './update.js'
 
 const MOST = 60, ORDER = ['lives', 'mayLive', 'listed', 'unknown', 'notChecked', 'healthy']
-const RANK = { gone: 0, stuck: 2, bare: 2, unfit: 2, missing: 2, npm: 2, same: 3, newest: 4, wait: 5 }
+const RANK = { gone: 0, stuck: 2, bare: 2, unfit: 2, missing: 2, ahead: 2, npm: 2, same: 3, newest: 4, wait: 5 }
 const { PACKAGES } = words
 const $ = id => document.getElementById(id)
 const section = $('project'), form = $('projectForm'), text = $('projectText'), manifest = $('projectManifest'), file = $('projectFile')
@@ -166,6 +166,12 @@ async function ready(signal) {
     if (found.problem) manifest.focus()
     return
   }
+  // A browser can bring back the text after a reload. The names are shown before any is sent.
+  if (!asking.firstChild) {
+    listNames()
+    need.textContent = PACKAGES.readFirst
+    return
+  }
   const rows = found.asked.map(dep => ({
     dep, state: 'wait', why: '', gone: [], node: el('li'),
     hits: entries ? check([dep.version ? { name: dep.name, version: dep.version } : { name: dep.name, range: dep.range }], entries) : []
@@ -193,9 +199,9 @@ async function one(row, signal) {
   if (!have) return end(row, 'unfit')
   row.have = have
   const mine = [...found.rows, ...found.left].find(r => r.v === have)
-  if (!mine) return end(row, 'missing')
-  const want = row.want = newest(found, have)
-  if (compare(want, have) <= 0) return end(row, 'newest')
+  const want = row.want = newest(found, have), newer = compare(want, have) > 0
+  if (!mine || (mine.gone && !newer)) return end(row, 'missing')
+  if (!newer) return end(row, parse(have).pre ? 'ahead' : 'newest')
   if (mine.gone) return end(row, 'stuck', [words.REASON.gone, ''])
   const ran = await names({ pkg: dep.name, releases: [have, want] }, signal)
   if (signal.aborted) return

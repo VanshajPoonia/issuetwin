@@ -79,7 +79,7 @@ export default async function ({ browser, check }) {
       [2, `GitHub lets one network read 60 issues an hour without an account. That is used up until ${until}. Paste the text instead.`],
       [3, "We can't reach GitHub. Paste the text instead."],
       [4, busy],
-      [5, 'This issue has no code in it. Code in the comments is not read. Paste the code you want to run.'],
+      [5, 'We found no code in this issue that we can run. Code in the comments is not read. Paste the code you want to run.'],
       [6, busy]
     ]) {
       await paste(page, issueAt(number))

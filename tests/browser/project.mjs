@@ -136,6 +136,29 @@ export default async function ({ browser, check }) {
     await context.close()
   })
 
+  await check('text that comes back without typing lists its names first', async () => {
+    const { context, page, registry } = await setup(browser)
+    // A browser puts text back into a field without an input event.
+    await page.evaluate(t => { document.querySelector('#projectText').value = t }, mine({ uuid: '^9.0.0' }))
+    await page.click('#projectGo')
+    await page.waitForTimeout(300)
+    assert.equal(await text(page, '#projectNeed'), 'These are the names we will ask for. Read them, then press again.')
+    assert.deepEqual([await page.locator('#projectAsk button').allTextContents(), registry()], [['uuid'], []])
+    await page.click('#projectGo')
+    await settled(page, '#projectGo')
+    assert.deepEqual([registry(), await text(page, '#projectNeed')], [['uuid'], ''])
+    await context.close()
+  })
+
+  await check('a test release and one npm took down are not called the newest', async () => {
+    const time = { '1.0.0': '2020-01-01T00:00:00Z', '2.0.0-beta.1': '2020-02-01T00:00:00Z', '1.0.1': '2020-03-01T00:00:00Z' }
+    const packages = { early: meta(['1.0.0', '2.0.0-beta.1'], { 'dist-tags': { latest: '1.0.0' } }), pulled: meta(['1.0.0'], { time }) }
+    const { context, look, rows } = await setup(browser, packages)
+    await look(mine({ early: '2.0.0-beta.1', pulled: '1.0.1' }))
+    assert.deepEqual((await rows()).toSorted(), ['early, 2.0.0-beta.1. You have a test release. No finished release is newer.', 'pulled. npm has no 1.0.1 of it.'])
+    await context.close()
+  })
+
   await check('a second press starts once', async () => {
     const { context, page, registry } = await setup(browser, three, async () => { await new Promise(done => setTimeout(done, 300)); return names('one') })
     await page.fill('#projectText', THREE)

@@ -303,7 +303,7 @@ export const ISSUE = {
   busy: () => 'GitHub did not give the issue just now. Try again in a minute or paste its text.',
   network: () => "We can't reach GitHub. Paste the text instead.",
   tooBig: () => 'This issue is too big to read. Paste the code you want to run.',
-  noCode: 'This issue has no code in it. Code in the comments is not read. Paste the code you want to run.',
+  noCode: 'We found no code in this issue that we can run. Code in the comments is not read. Paste the code you want to run.',
   which: 'Which package is it? The issue does not say.',
   back: n => `Copy and open issue ${n}`,
   send: 'Paste it at the bottom of the issue. We send nothing.'
@@ -399,6 +399,7 @@ export const PACKAGES = {
   will: n => n === 1 ? 'We will ask for this name. Press it to leave it out.' : `We will ask for these ${n} names. Press one to leave it out.`,
   none: 'You left every name out, so there is nothing to ask for.',
   leave: name => `Leave out ${name}`,
+  readFirst: 'These are the names we will ask for. Read them, then press again.',
   notAsked: names => `Not asked for: ${names.join(', ')}. They don't come from npm or we can't tell which release you have.`,
   over: n => `We check 60 at most. ${n} more ${n === 1 ? 'is' : 'are'} not asked for.`,
   manifest: 'Paste your package.json too, so we know which packages are yours.',
@@ -416,7 +417,7 @@ export const PACKAGES = {
   names: n => `See all ${n} names`,
   unread: n => `We could not read ${n} ${n === 1 ? 'entry' : 'entries'}.`,
   from: 'Where a row says from, we took the oldest release your range allows. A lockfile shows the one you have.',
-  main: 'We compare what each package itself gives out. A name can have moved to a part of the package.',
+  main: 'We compare what each package itself gives out. A name can have moved to a part of the package. A name counts as there if the default export still has it.',
   close: 'A name that stays can still behave in another way. Only running your own code shows that.',
   deep: 'Known bugs in the rest of your file',
   noImport: 'We found no import of these packages in your code.'
@@ -435,9 +436,10 @@ export function rowSaid({ dep, have, want, state, why, gone }) {
   const name = dep.name, from = dep.version ? '' : 'from '
   if (state === 'wait') return `${name}, not checked yet.`
   if (state === 'npm') return `${name}. ${NPM[why]}`
-  if (state === 'unfit') return `${name}. npm has no release that fits ${dep.range}.`
+  if (state === 'unfit') return `${name}. npm has no finished release that fits ${dep.range}.`
   if (state === 'missing') return `${name}. npm has no ${have} of it.`
   if (state === 'newest') return `${name}, ${from}${have}. You have the newest one.`
+  if (state === 'ahead') return `${name}, ${from}${have}. You have a test release. No finished release is newer.`
   const span = `${name}, ${from}${have} to ${want}.`
   if (state === 'gone') return `${span} ${gone.length === 1 ? '1 name is gone.' : `${gone.length} names are gone.`}`
   if (state === 'same') return `${span} Nothing is gone.`
@@ -447,7 +449,7 @@ export function rowSaid({ dep, have, want, state, why, gone }) {
   return `${span} ${failed} We don't know what is gone.`
 }
 
-const UNSURE = ['npm', 'unfit', 'missing', 'bare']
+const UNSURE = ['npm', 'unfit', 'missing', 'bare', 'ahead']
 
 export function packagesSaid(rows) {
   const count = (...states) => rows.filter(r => states.includes(r.state)).length
@@ -463,8 +465,9 @@ export function packagesSaid(rows) {
     const said = [gone && `${gone} ${gone === 1 ? 'loses' : 'lose'} names.`, ...rest].filter(Boolean).join(' ')
     return { headline: `${done} of ${total} checked.`, facts: said ? [said] : [] }
   }
-  const lead = `${gone} of ${plural(total, 'package')} ${gone === 1 || total === 1 ? 'loses' : 'lose'} names.`
-  return { headline: [lead, ...rest].join(' '), facts: [] }
+  // Nothing found is only worth saying when every package could be compared.
+  const lead = (gone || !(stuck + unsure)) && `${gone} of ${plural(total, 'package')} ${gone === 1 || total === 1 ? 'loses' : 'lose'} names.`
+  return { headline: [lead, ...rest].filter(Boolean).join(' '), facts: [] }
 }
 
 // hits: gone names your import lines ask for. whole: your code takes the package all at once.

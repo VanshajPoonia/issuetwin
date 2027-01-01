@@ -140,7 +140,9 @@ function declared(manifest) {
     for (const [as, spec] of Object.entries(manifest[section] ?? {})) {
       if (list.has(as) || typeof spec !== 'string') continue
       const alias = /^npm:(@?[^@]+)(?:@(.*))?$/.exec(spec)
-      list.set(as, alias ? { as, name: alias[1], range: alias[2] ?? '*' } : { as, name: as, range: spec })
+      // yarn also writes npm:4.17.21, a range and no other name.
+      if (spec.startsWith('npm:') && inRange('0.0.0', spec.slice(4)) !== null) list.set(as, { as, name: as, range: spec.slice(4) })
+      else list.set(as, alias ? { as, name: alias[1], range: alias[2] ?? '*' } : { as, name: as, range: spec })
     }
   }
   return [...list.values()]
@@ -219,7 +221,9 @@ export function direct(text, manifest = '') {
       // Not found under its name: the one version in the lockfile that fits, or the pinned one.
       const fits = file.kind === 'package.json' ? [] : file.found.filter(f => f.name === dep.name && f.version && inRange(f.version, dep.range) === true)
       const version = local ? '' : found?.version ?? (fits.length === 1 ? fits[0].version : parse(pinned) ? pinned.replace(/^v/, '') : '')
-      return { ...dep, version, ask: !local && goodName(dep.name) && (version !== '' || inRange('0.0.0', dep.range) !== null) }
+      // A lockfile without the name means it may be a package of your own, so it is not sent.
+      const known = file.kind === 'package.json' || Boolean(found) || fits.length > 0
+      return { ...dep, version, ask: !local && known && goodName(dep.name) && (version !== '' || inRange('0.0.0', dep.range) !== null) }
     })
   }
 }

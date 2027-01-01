@@ -83,9 +83,11 @@ test('package-lock.json 1, yarn and pnpm need a package.json too', () => {
 })
 
 test('with a package.json the lockfile says what you have', () => {
-  assert.deepEqual(deps(direct(file('package-lock-v1.json'), MANIFEST)), mine('4.17.15'))
-  for (const name of ['yarn.lock', 'yarn-berry.lock']) assert.deepEqual(deps(direct(file(name), MANIFEST)), mine('4.17.21'), name)
-  for (const name of ['pnpm-lock.yaml', 'pnpm-lock-v5.yaml', 'pnpm-lock-v6.yaml']) assert.deepEqual(deps(direct(file(name), MANIFEST)), mine('4.17.15'), name)
+  // What a lockfile doesn't hold may be your own, so it is not sent.
+  const own = (have, ...missing) => mine(have).map(line => missing.some(name => line.startsWith(name)) ? `${line} no` : line)
+  assert.deepEqual(deps(direct(file('package-lock-v1.json'), MANIFEST)), own('4.17.15', '@scope', 'dayjs'))
+  for (const name of ['yarn.lock', 'yarn-berry.lock']) assert.deepEqual(deps(direct(file(name), MANIFEST)), own('4.17.21', 'dayjs'), name)
+  for (const name of ['pnpm-lock.yaml', 'pnpm-lock-v5.yaml', 'pnpm-lock-v6.yaml']) assert.deepEqual(deps(direct(file(name), MANIFEST)), own('4.17.15', 'dayjs'), name)
 })
 
 const manifest = dependencies => JSON.stringify({ dependencies })
@@ -104,6 +106,15 @@ test('names that are not from npm are never asked for', () => {
   assert.deepEqual(direct(manifest(specs)).deps.filter(d => d.ask).map(d => d.name), ['i'])
   const linked = JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies: { own: '*', tagged: 'latest', fromgit: '^1.0.0' } }, 'node_modules/own': { resolved: 'packages/own', link: true }, 'node_modules/tagged': { version: '2.0.0' }, 'node_modules/fromgit': { version: '1.0.0', resolved: 'git+ssh://git@github.com/a/b.git#12' }, 'packages/own': { version: '1.0.0' } } })
   assert.deepEqual(deps(direct(linked)), ['own * ? no', 'tagged latest 2.0.0', 'fromgit ^1.0.0 ? no'])
+})
+
+test('a workspace that yarn leaves out of its lockfile is not asked for', () => {
+  const yarn = '# yarn lockfile v1\n\nlodash@^4.17.15:\n  version "4.17.21"\n'
+  assert.deepEqual(deps(direct(yarn, manifest({ lodash: '^4.17.15', '@me/secret': '^1.0.0' }))), ['lodash ^4.17.15 4.17.21', '@me/secret ^1.0.0 ? no'])
+})
+
+test('npm: with only a version keeps the name', () => {
+  assert.deepEqual(deps(direct(manifest({ lodash: 'npm:4.17.21', dayjs: 'npm:^1.5.0' }))), ['lodash 4.17.21 4.17.21', 'dayjs ^1.5.0 ?'])
 })
 
 test('one name twice is one row, and a file that is not a package.json says so', () => {

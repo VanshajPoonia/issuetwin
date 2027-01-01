@@ -26,7 +26,8 @@ const CALL = /(?:\{([^{}]*)\}\s*=\s*(?:await\s+)?)?\b(?:require|import)\s*\(\s*(
 
 // For each spec the names its import lines ask for. whole: the package is taken all at once, so more may be used.
 export function usedNames(code) {
-  const clean = bare(code), found = new Map()
+  // Long runs of spaces would make the patterns below slow.
+  const clean = bare(code).replace(/\s{2,}/g, s => s.includes('\n') ? '\n' : ' '), found = new Map()
   const of = spec => found.get(spec) ?? found.set(spec, { names: new Set(), whole: false }).get(spec)
   const add = (use, name) => {
     use.names.add(name)

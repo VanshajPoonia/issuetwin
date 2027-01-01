@@ -8,10 +8,10 @@ Which release broke it? Paste code that uses an npm package. It runs on the rele
 
 ## What it does
 
-- **Start from the issue.** Paste the link of a public GitHub issue. One press reads its code. You read it and a second press runs it. Change `github.com` in the address of an issue to `issuetwin.pages.dev` and it opens here. There is a bookmark to drag and a button for a README. Code that says true or false also gives a test file.
+- **Start from the issue.** Paste the link of a public GitHub issue. One press reads its code. You read it and a second press runs it. Change `github.com` in the address of an issue to `issuetwin.pages.dev` and it opens here. There is a bookmark to drag and a button for a README. Code that says true or false can also give a test file.
 - **Find the release.** Paste your code or a whole issue. See every different answer and say which one is the bug. Then you know since when it is there and if it is gone.
 - **File it.** If the bug is alive in the newest release you get a filled issue for the right repo. You read it and send it yourself. If the bug is gone you get the install command.
-- **My project.** Paste a lockfile or `package.json`. We load both releases of each package you depend on and list the names that are gone. Paste a file of your code to see which of them you use. We also compare it with our list of 3 bugs.
+- **My project.** Paste a lockfile or `package.json`. We load both releases of each package you depend on, 60 at most, and list the names that are gone. Paste a file of your code to see which of them your import lines ask for. We also compare it with our list of 3 bugs.
 - **One package by hand.** Write what must stay true. See if the new version breaks it.
 
 ## Run it
