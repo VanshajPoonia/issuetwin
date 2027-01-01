@@ -56,6 +56,14 @@ test('exit 1 when the bug is alive or the answer changed, 0 when not', () => {
   }
 })
 
+test('a run from one release on never speaks for the releases before it', () => {
+  const run = finished([], choose(found(['3.0.0', '3.1.0', '4.0.0', '4.1.0']), 'newest', '4.1.0'))
+  const all = finished([], choose(found(['3.0.0', '3.1.0', '4.0.0', '4.1.0']), 'newest', '3.1.0'))
+  for (const r of [...run.rows, ...all.rows]) Object.assign(r, { state: 'ran', out: 'true' })
+  assert.equal(result(run, END).headline, 'Healthy in every release we ran.')
+  assert.deepEqual(result(all, END).lines, ['3.x: Healthy in every release we ran.', '4.x: Healthy in every release we ran.'])
+})
+
 test('we claim nothing about a newest release that could not run', () => {
   for (const outs of [['true', 'true', null], ['true', 'false', null], ['1', '1', null]]) {
     const answer = got(outs)

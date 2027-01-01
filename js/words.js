@@ -81,10 +81,11 @@ const event = (e, v) => ({ born: `Born in ${v}.`, first: `First seen in ${v}.`, 
 const lives = story => story.events.filter(e => e.kind !== 'gone').length
 const CANNOT = "This could not run in any release. So we don't know."
 
-function sentence({ story, rows, major }, newest) {
+// part: the run began later than the first release, so nothing is said about all of them.
+function sentence({ story, rows, major }, newest, part) {
   if (story.end === 'cannot') return CANNOT
   if (story.end === 'clean') {
-    if (!story.counts.none) return `Healthy in every ${major}.x release.`
+    if (!story.counts.none) return part ? 'Healthy in every release we ran.' : `Healthy in every ${major}.x release.`
     return story.counts.ok === 1 ? 'Healthy in the 1 release that could run.' : `Healthy in all ${story.counts.ok} releases that could run.`
   }
   if (story.events.length > 5) return `It comes and goes. ${lives(story)} times in ${rows.length} releases.`
@@ -137,13 +138,13 @@ function unfinished(rows) {
 }
 
 // groups: [{ major, rows }] with rows oldest first. left counts the test releases of those majors.
-export function lifeWords({ groups, newest, left, want, seconds, told = false }) {
+export function lifeWords({ groups, newest, left, want, seconds, told = false, part = false }) {
   const early = unfinished(groups.flatMap(g => g.rows))
   if (early) return { headline: early, lines: [], facts: [], notes: [] }
   const stories = groups.map(g => ({ ...g, story: life(g.rows) }))
   const rows = groups.flatMap(g => g.rows), one = stories.length === 1
   const count = state => rows.filter(r => r.state === state).length
-  const headline = one ? sentence(stories[0], newest) : majorsSaid(stories, newest)
+  const headline = one ? sentence(stories[0], newest, part) : majorsSaid(stories, newest)
   const facts = [
     one ? lived(stories[0]) : null,
     `${checked(rows.length, one ? stories[0].major : null, seconds)} ${count('bug')} with the bug, ${count('ok')} ${told ? 'with another answer' : 'healthy'}, ${count('none')} could not run.`
@@ -155,7 +156,7 @@ export function lifeWords({ groups, newest, left, want, seconds, told = false })
     left > 0 && NOTE.left(left),
     want === 'true' && rows.some(r => r.threw === 'package') && NOTE.threw
   ].filter(Boolean)
-  return { headline, lines: one ? [] : stories.map(g => `${g.major}.x: ${sentence(g, newest)}`), facts, notes }
+  return { headline, lines: one ? [] : stories.map(g => `${g.major}.x: ${sentence(g, newest, part)}`), facts, notes }
 }
 
 export const letter = i => i < 26 ? String.fromCharCode(65 + i) : String(i + 1)

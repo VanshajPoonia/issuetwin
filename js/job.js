@@ -18,7 +18,7 @@ export function choose(found, releases, from) {
   const wanted = r => from ? compare(r.v, from) >= 0 : releases === 'all' ? all.includes(majorOf(r)) : majorOf(r) === major
   const rows = found.rows.filter(wanted).map(r => ({ ...r, state: r.gone ? 'none' : 'wait', why: r.gone ? words.REASON.gone : '' }))
   const groups = majors(rows).map(({ major }) => ({ major, rows: rows.filter(r => majorOf(r) === major) }))
-  return { rows, groups, newest, all: groups.length > 1 || releases === 'all', every: from ? rows.length : found.rows.length, left: found.left.filter(wanted).length }
+  return { rows, groups, newest, part: Boolean(from), all: groups.length > 1 || releases === 'all', every: from ? rows.length : found.rows.length, left: found.left.filter(wanted).length }
 }
 
 // Runs the releases and then the answers that matter once more. onRow and onCount follow the first run.
@@ -51,7 +51,7 @@ export function verdict(run, bad, said) {
   const told = words.changeWords({ groups: run.groups, left: run.left, seconds })
   const fix = plain ? null : lacks(run)
   const lives = bad !== null || plain
-  const found = lives ? words.lifeWords({ groups: marked, newest: run.newest, left: run.left, want: run.want, seconds, told: said }) : told
+  const found = lives ? words.lifeWords({ groups: marked, newest: run.newest, left: run.left, want: run.want, seconds, told: said, part: run.part }) : told
   if (lives && rows.some(r => r.unseen && r.state === 'bug')) found.notes.unshift(words.NOTE.unseen)
   if (lives && !plain && !said && rows.some(r => r.state === 'bug')) found.notes.unshift(words.NOTE.bare)
   // Every different answer once, with all the places where it stands.
