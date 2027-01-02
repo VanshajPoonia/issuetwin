@@ -114,7 +114,7 @@ Run it again before every publish. If an old release changed its answer the comm
 
 `npm test` needs no network.
 
-`npm run browser` needs Chrome and Playwright. It never opens a window. Run `npm install --no-save @playwright/test` first, or set `PLAYWRIGHT_FROM` to a `package.json` that can load it. Stop `npm start` before, because both use port 8940. The parts are `box`, `replies`, `paste`, `proof`, `cases`, `share`, `project`, `uses`, `first`, `sample`, `issue`, `ui`, `live` and `command`. Name some to run only those:
+`npm run browser` needs Chrome and Playwright. It never opens a window. Run `npm install --no-save @playwright/test` first, or set `PLAYWRIGHT_FROM` to a `package.json` that can load it. Stop `npm start` before, because both use port 8940. The parts are `box`, `replies`, `paste`, `proof`, `cases`, `share`, `project`, `uses`, `first`, `sample`, `issue`, `pages`, `ui`, `live` and `command`. Name some to run only those:
 
 ```
 npm run browser -- box cases

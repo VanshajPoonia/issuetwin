@@ -22,13 +22,13 @@ const PARTS = {
 }
 
 // Every visible thing you can press is at least 44 px high.
-const small = page => page.evaluate(() => [...document.querySelectorAll('a, button, select, textarea, summary, input:not([type="radio"]), label:has(input[type="radio"])')]
+export const small = page => page.evaluate(() => [...document.querySelectorAll('a, button, select, textarea, summary, input:not([type="radio"]), label:has(input[type="radio"])')]
   .filter(node => node.checkVisibility())
   .map(node => [node.tagName, node.textContent.trim().slice(0, 30), Math.round(node.getBoundingClientRect().height)])
   .filter(([, , height]) => height < 44))
 
 // The lowest contrast of any visible text against what lies under it.
-const contrast = page => page.evaluate(() => {
+export const contrast = page => page.evaluate(() => {
   // A colour halfway through its fade is not what anybody reads.
   for (const fade of document.getAnimations()) fade.finish()
   // Chrome gives a mixed colour as color(srgb 0.9 0.8 0.7), from 0 to 1.
