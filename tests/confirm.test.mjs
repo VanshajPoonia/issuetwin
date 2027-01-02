@@ -52,3 +52,10 @@ test('a package that is back on npm loses the mark', async () => {
   const { checked } = await run(ran, { old: { ...old, offNpm: true } })
   assert.equal('offNpm' in checked[0], false)
 })
+
+test('an old answer that changed stops the run and leaves the file alone', async () => {
+  const before = { ...old, releases: { '1.0.0': 'bug', '1.0.1': 'bug' } }
+  const { ok, checked, said } = await run(ran, { old: before })
+  assert.deepEqual([ok, checked], [false, [before]])
+  assert.ok(said.includes('jar 1.0.0: was bug, is ok'), said.join('\n'))
+})

@@ -37,7 +37,10 @@ function story(bug) {
   const every = [...new Set(rows.map(r => majorOf(r.v)))].map(major => ({ major, rows: rows.filter(r => majorOf(r.v) === major) }))
   const groups = every.slice(every.findIndex(g => g.rows.some(r => r.state === 'bug'))).filter(g => g.rows.some(r => r.state !== 'none'))
   const newest = every.at(-1).major, last = rows.at(-1)
-  const said = words.lifeWords({ groups, newest, left: 0, want: bug.want, seconds: 0 })
+  const say = groups => words.lifeWords({ groups, newest, left: 0, want: bug.want, seconds: 0 })
+  // One line that had it tells its own story. With more, every line of the package is counted, as the tool does.
+  const sick = groups.filter(g => g.rows.some(r => r.state === 'bug')), said = say(groups)
+  const headline = say(sick.length === 1 ? sick : every).headline
   const one = groups.length === 1
   const spans = groups.map(g => ({ major: g.major, rows: g.rows, story: life(g.rows) }))
   const lived = spans.map(words.lived)
@@ -65,7 +68,7 @@ function story(bug) {
   // The link runs the line that had the bug, so the tool gives the same headline.
   const link = write({ see: 'life', way: 'true', pkg: bug.pkg, major: had.length === 1 ? String(groups[had[0]].major) : 'all', want: bug.want, codes: [bug.line] })
   if (!link) throw Error(`${bug.id}: the line is too long for a link`)
-  return { bug, groups, one, had, headline: said.headline, lines: said.lines, lived, length, listed, advice, notes, link: `/${link}` }
+  return { bug, groups, one, had, headline, lines: said.lines, lived, length, listed, advice, notes, link: `/${link}` }
 }
 
 // The longest life first. Bugs we can't give a length come last.
@@ -73,7 +76,7 @@ const stories = bugs => bugs.map(story).sort((a, b) => b.length - a.length || a.
 
 // The same result card the tool draws, and one for the list.
 function card(found) {
-  const jars = found.groups.flatMap(g => g.rows).map(r => ({ state: r.state, letter: '' }))
+  const jars = found.had.flatMap(i => found.groups[i].rows).map(r => ({ state: r.state, letter: '' }))
   return { headline: found.headline, pkg: found.bug.pkg, code: found.bug.line, jars }
 }
 const listCard = all => ({ headline: BUGS.count(all.length), pkg: [...new Set(all.map(s => s.bug.pkg))].join(', '), code: '', jars: all.map(() => ({ state: 'bug', letter: '' })) })
@@ -138,7 +141,7 @@ ${/<footer>[\s\S]*<\/footer>/.exec(index)[0]}
 
 function jar(row) {
   const said = safe(words.jarText(row))
-  return `<li class="${row.state}" title="${said}"><div class="jar">${row.state === 'bug' ? '<img src="/img/beetle.webp" alt="">' : ''}</div><span aria-hidden="true">${safe(row.v)}</span><span class="sr">${said}</span></li>`
+  return `<li class="${safe(row.state)}" title="${said}"><div class="jar">${row.state === 'bug' ? '<img src="/img/beetle.webp" alt="">' : ''}</div><span aria-hidden="true">${safe(row.v)}</span><span class="sr">${said}</span></li>`
 }
 
 // The same folding as the tool, opened without any script.
@@ -175,7 +178,7 @@ ${had.map(part).join('\n')}
 ${rest.length ? `<details class="rest"><summary>${safe(BUGS.rest(rest.length))}</summary>\n${rest.map(part).join('\n')}\n</details>` : ''}
 </div>
 <div class="about">
-<a href="${safe(bug.source)}" rel="noreferrer">${safe(PROJECT.report)}</a>
+<a href="${safe(bug.source)}" rel="noreferrer">${safe(BUGS.source)}</a>
 ${tag('p', PROJECT.checkedOn(bug.checkedOn))}
 ${tag('p', BUGS.only)}
 </div>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pages, writePages } from '../tools/pages.mjs'
+import { pages, pictures, writePages } from '../tools/pages.mjs'
 import { lifeWords } from '../js/words.js'
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
@@ -40,7 +40,7 @@ test('each checked bug says what the tool says', () => {
   for (const bug of checked) {
     const said = main(page(bug, checked))
     for (const line of [bug.title, bug.about, bug.pkg, bug.line, ...REAL[bug.id] ?? []]) assert.ok(said.includes(line), `${bug.id}: ${line}\n${said}`)
-    if (REAL[bug.id]) assert.match(said, /It lived for (\d|less than)/)
+    if (REAL[bug.id]) assert.match(said, /It lived for (at least )?(\d|less than)/)
     assert.match(said, /Checked on \d+ [A-Z][a-z]+ \d{4}/)
     assert.ok(page(bug, checked).includes(`href="${bug.source}"`))
     if (bug.offNpm) continue
@@ -122,7 +122,7 @@ test('a bug that is still alive in the newest release offers no update', () => {
 
 test('a bug alive in an older line says where the package is now', () => {
   const said = main(page(made('older', { 1: 'obb', 2: 'ooo' })))
-  assert.ok(said.includes('Alive in 1 of 2 major versions.'), said)
+  assert.ok(said.includes('Born in 1.1.0. Still alive in the newest 1.x.'), said)
   assert.ok(said.includes('2.x never had it. The newest one we ran is 2.2.0.'), said)
 })
 
@@ -146,8 +146,37 @@ test('releases that could not run around the birth or the end say by and claim n
   const gone = main(page(made('end', { 1: 'obbno' })))
   assert.ok(gone.includes('Born in 1.1.0. Gone by 1.4.0.'), gone)
   assert.ok(gone.includes('It is gone by 1.4.0.'), gone)
-  assert.ok(gone.includes('The release before it could not run, so the exact one is not known.'), gone)
+  assert.ok(gone.includes('Where it says “by” the release before could not run, so the exact one is not known.'), gone)
   assert.doesNotMatch(gone, /It lived|Gone in/)
+})
+
+test('every major version counts when more than one had the bug', () => {
+  assert.match(main(page(made('all', { 1: 'oo', 2: 'obb', 3: 'obb' }))), /Alive in 2 of 3 major versions\./)
+  assert.match(main(page(made('gap', { 1: 'obo', 2: 'nn', 3: 'obo' }))), /We can't say for 1 of 3 major versions\./)
+})
+
+test('a life that may have begun earlier is at least that long', () => {
+  assert.match(main(page(made('early', { 1: 'onnnbbo' }))), /It lived for at least 2 months\./)
+  assert.match(main(page(made('still', { 1: 'nbb' }))), /At least since 15 February 2015\./)
+  assert.match(main(page(made('start', { 1: 'bbo' }))), /It lived for 2 months\./)
+  const short = made('short', { 1: 'nbo' })
+  short.dates['1.2.0'] = short.dates['1.1.0']
+  assert.doesNotMatch(main(page(short)), /It lived/)
+})
+
+test('the report is named only when it lists more than our line found', () => {
+  const said = fixed => main(page(made('told', { 1: 'obbo' }, { reportFixed: { 1: fixed } })))
+  assert.match(said('1.4.0'), /still lists releases before 1\.4\.0/)
+  for (const fixed of ['1.3.0', '1.2.0']) assert.doesNotMatch(said(fixed), /still lists/)
+})
+
+test('the picture shows the lines that had the bug', () => {
+  const [, card] = pictures([made('far', { 1: 'obo', 2: 'o'.repeat(80), 3: 'ob' })])
+  assert.deepEqual([card.input.jars.length, card.input.jars.filter(j => j.state === 'bug').length], [5, 2])
+})
+
+test('the host keeps the pages out of frames', () => {
+  assert.match(read('_headers'), /^\/bugs\/\*\n {2}Content-Security-Policy: frame-ancestors 'none'$/m)
 })
 
 test('a release without a date gives no dates', () => {

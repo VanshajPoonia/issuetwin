@@ -68,11 +68,12 @@ export const jarText = (row, letter) => `${row.v}, ${letter ? `answer ${letter}`
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const day = date => { const d = new Date(date); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` }
 
+const SHORT = 'less than a month'
 function age(from, to) {
   const a = new Date(from), b = new Date(to)
   const months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth() - (b.getUTCDate() < a.getUTCDate() ? 1 : 0)
   const parts = [[Math.floor(months / 12), 'year'], [months % 12, 'month']].filter(([n]) => n > 0).map(([n, unit]) => plural(n, unit))
-  return parts.join(' and ') || 'less than a month'
+  return parts.join(' and ') || SHORT
 }
 
 const backwards = rows => rows.some((r, i) => i > 0 && r.date && rows[i - 1].date && r.date < rows[i - 1].date)
@@ -101,23 +102,25 @@ export function span({ story, rows }) {
   for (const e of story.events) if (e.kind === 'gone') end = e; else { start = e; end = null }
   if (!start || story.end === 'lastSeen' || (end && lives(story) > 1) || !rows[start.i].date || (end && !rows[end.i].date)) return null
   const from = rows[start.i].date
-  if (!end) return { from }
+  // Releases before the first one seen could not run, so the life can be longer.
+  const least = !start.sure && start.i > 0
+  if (!end) return { from, least }
   const trusted = end.sure && (start.sure || start.kind === 'first')
-  return { from, to: rows[end.i].date, whole: trusted && !backwards(rows) }
+  return { from, least, to: rows[end.i].date, whole: trusted && !backwards(rows) }
 }
 
 export function lived(group) {
   const found = span(group)
   if (!found) return null
-  const { from, to, whole } = found
-  if (!to) return `Since ${day(from)}.`
-  const range = `${day(from)} to ${day(to)}.`
-  return whole ? `${range} It lived for ${age(from, to)}.` : range
+  const { from, to, whole, least } = found
+  if (!to) return `${least ? 'At least since' : 'Since'} ${day(from)}.`
+  const range = `${day(from)} to ${day(to)}.`, long = age(from, to)
+  return whole && !(least && long === SHORT) ? `${range} It lived for ${least ? 'at least ' : ''}${long}.` : range
 }
 
 const TWICE = 'It failed more than once. The cause can be a different one each time.'
 export const NOTE = {
-  by: 'The release before it could not run, so the exact one is not known.',
+  by: 'Where it says “by” the release before could not run, so the exact one is not known.',
   twice: TWICE,
   again: `${TWICE} The answers below tell you more.`,
   order: 'Some releases came out in another order than their numbers.',
@@ -267,7 +270,7 @@ export const LINK = {
 export const NEXT = {
   update: ({ since, to, sure, open, other }, major) => other ? `The answer you marked is gone ${sure ? 'in' : 'by'} ${since}. It gives another answer now, so check that it is right.`
     : open ? `It is gone ${sure ? 'in' : 'by'} ${since}. Releases after ${to} could not run, so we can't say for them.`
-    : since === to ? `It is gone ${sure ? 'in' : 'by'} ${to}. Update and you are done.`
+    : since === to ? `It is gone ${sure ? 'in' : 'by'} ${to}. Update to get rid of it.`
     : `It is gone ${sure ? 'since' : 'by'} ${since}. The newest ${major}.x is ${to} and it is healthy.`,
   clean: ({ to, some }, major) => `${some ? `We did not see it in any ${major}.x that could run.` : `${major}.x never had it.`} The newest one we ran is ${to}.`,
   install: 'Copy the install command',
@@ -403,7 +406,8 @@ export const PROJECT = {
 // The pages of known bugs, written by tools/pages.mjs.
 export const BUGS = {
   title: 'Known bugs',
-  lead: 'Our list is small. We ran each bug on the releases of its package. The longest life comes first.',
+  lead: "Our list is small. We ran each bug on the finished releases of its package. The longest life comes first. Where we can't say how long, it comes last.",
+  source: 'The source',
   count: n => plural(n, 'known bug'),
   line: 'The line we ran',
   m: pkg => `The package ${pkg} is there as m.`,
