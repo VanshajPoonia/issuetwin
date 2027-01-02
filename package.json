@@ -12,6 +12,7 @@
     "test": "node --test tests/*.test.mjs",
     "browser": "node tests/browser.mjs",
     "confirm": "node tools/confirm.mjs",
+    "pictures": "node tools/pictures.mjs",
     "site": "rm -rf site && mkdir site && cp -R index.html 404.html box.html _headers _redirects css js img fonts bugs llms.txt site/ && node tools/pages.mjs"
   }
 }

@@ -105,7 +105,8 @@ Each checked bug has its own page under `/bugs/`. It is plain HTML without any s
 
 1. Add one object to `bugs/list.json`. Its `id` becomes the address of its page, so use only small letters, digits and `-`.
 2. Run `npm run confirm`.
-3. Commit both files.
+3. Run `npm run pictures`. It draws the picture of each new or changed bug page.
+4. Commit what changed in `bugs` and `img/bugs`.
 
 Run it again before every publish. If an old release changed its answer the command stops. `npm run confirm -- --accept` keeps the new answers. A package that left npm keeps the answers of the last run and its page says so.
 
