@@ -140,7 +140,8 @@ function majorsSaid(stories, newest) {
   // Only one line ever had it, so its own story says more than a count.
   const had = sure.filter(g => g.story.end !== 'clean')
   if (!unknown && !alive && had.length === 1) return sentence(had[0], newest)
-  if (unknown && !alive) return `We can't say for ${unknown} of ${plural(stories.length, 'major version')}.`
+  if (!unknown && !alive) return had.length ? `Gone from ${had.length === 2 ? 'both' : `all ${had.length}`} major versions that had it.` : `No bug seen in ${stories.length} major versions.`
+  if (!alive) return `We can't say for ${unknown} of ${plural(stories.length, 'major version')}.`
   return `Alive in ${alive} of ${plural(sure.length, 'major version')}.${unknown ? ` We can't say for ${unknown} more.` : ''}`
 }
 
@@ -373,6 +374,7 @@ export const SAMPLE = {
   life: 'For example, one lodash bug',
   update: (from, to) => `For example, lodash ${from} to ${to}`,
   project: n => `The ${n} bugs we know`,
+  all: 'See all of them',
   seen: (bad, ran) => `Seen in ${bad} of the ${ran} releases that could run`
 }
 
@@ -406,6 +408,7 @@ export const BUGS = {
   line: 'The line we ran',
   m: pkg => `The package ${pkg} is there as m.`,
   run: 'Run it yourself',
+  rest: n => n === 1 ? 'See the other major version' : `See the ${n} other major versions`,
   listed: (from, fixed) => `Our line passes from ${from}, but the report still lists releases before ${fixed}. Read it.`,
   only: 'This is what one line showed. It says nothing about other bugs.',
   off: pkg => `${pkg} is no longer on npm, so it can't be run here now.`

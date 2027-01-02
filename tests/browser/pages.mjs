@@ -40,6 +40,9 @@ export default async function ({ browser, check }) {
   async function fits(page, name) {
     await page.evaluate(() => document.fonts.ready)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} is too wide`)
+    // The parts on top stand below each other and never on each other.
+    const tops = await page.evaluate(() => [...document.querySelectorAll('#bug > .pkg, #bug > h1, #bug > .lead, #bug > .story')].map(part => part.getBoundingClientRect()).map(({ top, bottom }) => [Math.round(top), Math.round(bottom)]))
+    for (const [i, [top]] of tops.entries()) assert.ok(!i || top >= tops[i - 1][1] - 2, `${name}: part ${i + 1} covers the one above it`)
     assert.deepEqual(await small(page), [], name)
     const [ratio, where] = await contrast(page)
     assert.ok(ratio >= 4.5, `${name} contrast ${ratio} at ${where}`)

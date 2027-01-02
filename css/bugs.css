@@ -16,6 +16,9 @@
 #bug .line { font-weight: 700 }
 #bug .line:not(:first-child) { margin-top: 18px }
 
+#bug .rest > :not(summary) { margin-top: 14px }
+#bug .rest > summary { min-height: 44px; line-height: 44px; font-weight: 600; cursor: pointer }
+
 /* A fold opens without any script, on a row of its own. */
 .fold summary { list-style: none; display: block; min-width: 44px; margin-top: 8px; line-height: 48px; color: var(--glass); font: 700 16px/48px var(--mono) }
 .fold summary::-webkit-details-marker { display: none }
@@ -32,15 +35,16 @@
 .list .told { font-size: 20px; margin-bottom: 4px }
 
 @media (min-width: 1000px) {
-  #bug { grid-template-rows: repeat(6, auto) 1fr }
-  #bug > .pkg, #bug > h1, #bug > .story { grid-column: 1 / -1 }
+  #bug { grid-template-rows: repeat(7, auto) 1fr }
+  #bug > .pkg, #bug > h1, #bug > .lead, #bug > .story { grid-column: 1 / -1 }
   #bug > .pkg { grid-row: 1 }
   #bug > h1 { grid-row: 2 }
-  #bug > .story { grid-row: 3 }
-  #bug > .sheet { grid-area: 4 / 1 }
-  #bug > .bar { grid-area: 5 / 1 }
-  #bug > .about { grid-area: 6 / 1; align-self: start }
-  #bug > .shelf { grid-area: 4 / 2 / span 4; align-content: start; justify-content: flex-start }
+  #bug > .lead { grid-row: 3 }
+  #bug > .story { grid-row: 4 }
+  #bug > .sheet { grid-area: 5 / 1 }
+  #bug > .bar { grid-area: 6 / 1 }
+  #bug > .about { grid-area: 7 / 1; align-self: start }
+  #bug > .shelf { grid-area: 5 / 2 / span 4; align-content: start; justify-content: flex-start }
   .list > li { grid-template-columns: 460px minmax(0, 1fr); column-gap: 64px }
 }
 

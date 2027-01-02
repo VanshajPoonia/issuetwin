@@ -60,9 +60,12 @@ function story(bug) {
     last.state === 'none' && majorOf(last.v) > top.major && words.NEWEST_UNKNOWN(last.v)
   ].filter(Boolean)
   const notes = said.notes.map(n => n === NOTE.again ? NOTE.twice : n)
-  const link = write({ see: 'life', way: 'true', pkg: bug.pkg, major: one ? String(top.major) : 'all', want: bug.want, codes: [bug.line] })
+  // Lines that never had the bug stand back, so the one that had it is seen first.
+  const had = spans.flatMap((g, i) => g.story.end === 'clean' ? [] : [i])
+  // The link runs the line that had the bug, so the tool gives the same headline.
+  const link = write({ see: 'life', way: 'true', pkg: bug.pkg, major: had.length === 1 ? String(groups[had[0]].major) : 'all', want: bug.want, codes: [bug.line] })
   if (!link) throw Error(`${bug.id}: the line is too long for a link`)
-  return { bug, groups, one, headline: said.headline, lines: said.lines, lived, length, listed, advice, notes, link: `/${link}` }
+  return { bug, groups, one, had, headline: said.headline, lines: said.lines, lived, length, listed, advice, notes, link: `/${link}` }
 }
 
 // The longest life first. Bugs we can't give a length come last.
@@ -146,11 +149,14 @@ const shelf = rows => `<ol class="jars">${folded(rows.map(r => r.state)).map(([f
 }).join('')}</ol>`
 
 function bugPage(index, found) {
-  const { bug, one, headline, lines, lived, advice, listed, notes, link, groups } = found
+  const { bug, one, had, headline, lines, lived, advice, listed, notes, link, groups } = found
+  const part = i => `${one ? '' : `${tag('p', lines[i], 'line')}\n${tag('p', lived[i])}\n`}${shelf(groups[i].rows)}`
+  const rest = groups.map((_, i) => i).filter(i => !had.includes(i))
   const path = `bugs/${bug.id}/`, title = `${bug.pkg}: ${bug.title} | IssueTwin`
   const body = `<section id="bug">
 <p class="pkg">${safe(bug.pkg)}</p>
 <h1>${safe(bug.title)}</h1>
+${tag('p', bug.about, 'lead')}
 <div class="story">
 ${tag('p', headline, 'say')}
 ${one ? tag('p', lived[0]) : ''}
@@ -164,8 +170,9 @@ ${[...listed, ...notes].map(line => tag('p', line)).join('\n')}
 </div>
 ${bug.offNpm ? '' : `<div class="bar"><a class="go" href="${safe(link)}">${safe(BUGS.run)}</a></div>`}
 <div class="shelf">
-${groups.map((g, i) => `${one ? '' : `${tag('p', lines[i], 'line')}\n${tag('p', lived[i])}\n`}${shelf(g.rows)}`).join('\n')}
+${had.map(part).join('\n')}
 <p class="key">${safe(KEY)}</p>
+${rest.length ? `<details class="rest"><summary>${safe(BUGS.rest(rest.length))}</summary>\n${rest.map(part).join('\n')}\n</details>` : ''}
 </div>
 <div class="about">
 <a href="${safe(bug.source)}" rel="noreferrer">${safe(PROJECT.report)}</a>
@@ -173,13 +180,13 @@ ${tag('p', PROJECT.checkedOn(bug.checkedOn))}
 ${tag('p', BUGS.only)}
 </div>
 </section>`
-  const description = [`${bug.pkg}: ${bug.title}.`, headline, ...one ? lived : lines].filter(Boolean).join(' ')
+  const description = [`${bug.pkg}: ${bug.title}.`, bug.about, headline, ...had.flatMap(i => [had.length > 1 && lines[i], lived[i]])].filter(Boolean).join(' ')
   return html(index, { path, title, description, image: picture(bug.id, card(found)).file, alt: `${bug.pkg}: ${headline}`, body })
 }
 
 function listPage(index, all) {
   // With more than one line, each one stands right above its own dates.
-  const told = ({ one, lines, lived }) => (one ? lived : lines.flatMap((line, i) => [line, lived[i]])).map(line => tag('p', line)).join('\n')
+  const told = ({ had, lines, lived }) => had.flatMap(i => [had.length > 1 && lines[i], lived[i]]).map(line => tag('p', line)).join('\n')
   const row = ({ bug, headline, ...found }) => `<li>
 <div>
 <p class="pkg">${safe(bug.pkg)}</p>
@@ -213,7 +220,7 @@ export function pages(bugs, index) {
   ])
 }
 
-// Takes the old pages away first, so a removed bug leaves none behind.
+// Takes the old pages away first, so a removed bug leaves none behind. The list the front page loads goes without dates.
 export async function writePages(dir, bugs, index) {
   const made = pages(bugs, index)
   const old = await readdir(join(dir, 'bugs'), { withFileTypes: true }).catch(e => { if (e.code === 'ENOENT') return []; throw e })
@@ -222,6 +229,7 @@ export async function writePages(dir, bugs, index) {
     await mkdir(dirname(join(dir, path)), { recursive: true })
     await writeFile(join(dir, path), text)
   }
+  await writeFile(join(dir, 'bugs', 'checked.json'), JSON.stringify(bugs.map(({ dates, ...bug }) => bug)))
 }
 
 const source = name => readFile(new URL(`../${name}`, import.meta.url), 'utf8')

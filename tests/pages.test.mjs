@@ -32,14 +32,14 @@ const run = (html) => decode(/<a class="go" href="([^"]*)"/.exec(html)[1])
 
 const REAL = {
   'lodash-zipobjectdeep': ['First seen in 4.1.0. Gone in 4.17.17.', 'The newest 4.x is', 'releases before 4.17.19'],
-  'minimist-proto': ['Alive in 0 of 2 major versions.', '0.x: First seen in 0.0.0. Gone in 0.2.1.', '1.x: First seen in 1.0.0. Gone in 1.2.2.', 'releases before 1.2.3'],
+  'minimist-proto': ['Gone from both major versions that had it.', '0.x: First seen in 0.0.0. Gone in 0.2.1.', '1.x: First seen in 1.0.0. Gone in 1.2.2.', 'releases before 1.2.3'],
   'dayjs-plain-date': ['Born in 1.5.20. Gone in 1.5.21.', 'It is gone since 1.5.21. The newest 1.x is']
 }
 
 test('each checked bug says what the tool says', () => {
   for (const bug of checked) {
     const said = main(page(bug, checked))
-    for (const line of [bug.title, bug.pkg, bug.line, ...REAL[bug.id] ?? []]) assert.ok(said.includes(line), `${bug.id}: ${line}\n${said}`)
+    for (const line of [bug.title, bug.about, bug.pkg, bug.line, ...REAL[bug.id] ?? []]) assert.ok(said.includes(line), `${bug.id}: ${line}\n${said}`)
     if (REAL[bug.id]) assert.match(said, /It lived for (\d|less than)/)
     assert.match(said, /Checked on \d+ [A-Z][a-z]+ \d{4}/)
     assert.ok(page(bug, checked).includes(`href="${bug.source}"`))
@@ -55,6 +55,27 @@ test('the headline and the lines are the ones of words.js', () => {
   const tool = lifeWords({ groups: [{ major: 0, rows: rows('0') }, { major: 1, rows: rows('1') }], newest: 1, left: 0, want: 'true', seconds: 0 })
   const said = main(page(bug))
   for (const line of [tool.headline, ...tool.lines]) assert.ok(said.includes(line), `${line}\n${said}`)
+})
+
+test('major versions that never had the bug stand back, in the list and on the page', () => {
+  const bug = made('first', { 0: 'obo', 1: 'oo', 2: 'oo' }), all = pages([bug], index)
+  const list = main(all.get('bugs/index.html')), own = all.get('bugs/first/index.html')
+  assert.doesNotMatch(list, /1\.x|2\.x/)
+  assert.ok(own.indexOf('0.x:') < own.indexOf('<details class="rest"><summary>See the 2 other major versions</summary>'))
+  assert.equal(new URLSearchParams(run(own).slice(2)).get('major'), '0')
+  assert.equal(new URLSearchParams(run(page(made('two', { 0: 'obo', 1: 'obo' }))).slice(2)).get('major'), 'all')
+  assert.ok(own.indexOf('<details class="rest">') < own.indexOf('1.x: Healthy in every 1.x release.'))
+})
+
+test('the list in the site leaves the dates out', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'issuetwin-'))
+  try {
+    await writePages(dir, [made('jar', { 1: 'ob' })], index)
+    const [bug] = JSON.parse(readFileSync(join(dir, 'bugs', 'checked.json'), 'utf8'))
+    assert.deepEqual([bug.dates, bug.releases], [undefined, { '1.0.0': 'ok', '1.1.0': 'bug' }])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('two bugs with one id stop the build and nothing is written', async () => {
