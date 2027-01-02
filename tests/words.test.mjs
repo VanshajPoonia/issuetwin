@@ -14,6 +14,20 @@ test('the page text has no dash and no hyphen word', () => {
   for (const line of html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, '\n').split('\n')) plain(line, 'index.html')
 })
 
+test('the page names every module up front, so they load side by side', () => {
+  const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
+  const found = new Set()
+  const follow = name => {
+    if (found.has(name)) return
+    found.add(name)
+    for (const [, next] of read(`js/${name}`).matchAll(/^(?:import|export)\b[^'"]*['"]\.\/([\w-]+\.js)['"]/gm)) follow(next)
+  }
+  follow('app.js')
+  found.delete('app.js')
+  const named = [...read('index.html').matchAll(/<link rel="modulepreload" href="js\/([\w-]+\.js)">/g)].map(m => m[1])
+  assert.deepEqual(named, [...found].sort())
+})
+
 test('the README has no dash and no hyphen word outside its code', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   for (const line of readme.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/https?:\S+/g, '').split('\n')) plain(line.replace(/^\s*- /, ''), 'README.md')

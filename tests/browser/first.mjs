@@ -1,6 +1,6 @@
 // What somebody sees the first time: what to press, where the answer is and what is missing.
 import assert from 'node:assert/strict'
-import { fake, meta, open, settled, text, byHand } from './fake.mjs'
+import { HOME, fake, meta, open, settled, text, byHand } from './fake.mjs'
 
 const SIZES = { wide: { viewport: { width: 1280, height: 720 } }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
 const list = n => Array.from({ length: n }, (_, i) => `4.0.${i}`)
@@ -35,6 +35,25 @@ export default async function ({ browser, check }) {
     const floor = innerHeight - (getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0)
     return { inView: say.top >= 0 && say.bottom <= floor, top: Math.round(say.top), focus: document.activeElement.id }
   }, part)
+
+  await check('the button waits for the code of the page, so no press is lost', async () => {
+    const context = await browser.newContext()
+    await fake(context, { packages: { jar: meta(list(3)) }, release: async () => 'export default () => true' })
+    let go
+    const held = new Promise(done => { go = done })
+    await context.route('**/js/ui.js', async route => { await held; await route.continue() })
+    const page = await context.newPage(), address = `${HOME}#see=life&way=true&pkg=jar&major=4&want=true&code=m()`
+    await page.goto(address, { waitUntil: 'commit' })
+    for (const at of ['#lifeGo', '#updateGo', '#projectGo']) await page.locator(`${at}:disabled`).waitFor({ state: 'attached' })
+    await page.locator('#lifeGo').click({ force: true })
+    await page.locator('#lifePkg').press('Enter')
+    assert.equal(page.url(), address)
+    go()
+    await page.click('#lifeGo')
+    await page.waitForFunction(() => document.querySelector('#lifeSay')?.textContent)
+    for (const at of ['#lifeGo', '#updateGo', '#projectGo']) assert.equal(await page.locator(at).isDisabled(), false, at)
+    await context.close()
+  })
 
   await check('everything that counts is on the first screen', async () => {
     for (const options of Object.values(SIZES)) {

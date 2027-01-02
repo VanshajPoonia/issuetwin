@@ -19,6 +19,34 @@
 <link rel="icon" href="img/icon-32.png">
 <link rel="apple-touch-icon" href="img/apple-180.png">
 <link rel="stylesheet" href="css/site.css">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/examples.js">
+<link rel="modulepreload" href="js/file.js">
+<link rel="modulepreload" href="js/from.js">
+<link rel="modulepreload" href="js/imports.js">
+<link rel="modulepreload" href="js/issue.js">
+<link rel="modulepreload" href="js/job.js">
+<link rel="modulepreload" href="js/judge.js">
+<link rel="modulepreload" href="js/known.js">
+<link rel="modulepreload" href="js/life.js">
+<link rel="modulepreload" href="js/link.js">
+<link rel="modulepreload" href="js/lock.js">
+<link rel="modulepreload" href="js/mark.js">
+<link rel="modulepreload" href="js/names.js">
+<link rel="modulepreload" href="js/paste.js">
+<link rel="modulepreload" href="js/picture.js">
+<link rel="modulepreload" href="js/project.js">
+<link rel="modulepreload" href="js/registry.js">
+<link rel="modulepreload" href="js/report.js">
+<link rel="modulepreload" href="js/sample.js">
+<link rel="modulepreload" href="js/step.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/testfile.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/update.js">
+<link rel="modulepreload" href="js/verdict.js">
+<link rel="modulepreload" href="js/versions.js">
+<link rel="modulepreload" href="js/words.js">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -47,7 +75,7 @@
         <label class="field">Releases<select id="lifeReleases"><option value="newest">Newest major</option><option value="all">All releases</option></select></label>
       </div>
     </form>
-    <div class="bar"><p class="need" role="alert" id="lifeNeed"></p><button class="main" type="submit" form="lifeForm" id="lifeGo">Run it</button></div>
+    <div class="bar"><p class="need" role="alert" id="lifeNeed"></p><button class="main" type="submit" disabled form="lifeForm" id="lifeGo">Run it</button></div>
     <p class="try" id="lifeTry">No bug? Try <button type="button" class="quiet" data-example="dot">a dot in lodash</button><button type="button" class="quiet" data-example="month">a month in dayjs</button><button type="button" class="quiet" data-example="id">a check in zod</button></p>
     <div class="shelf">
       <div class="results">
@@ -102,7 +130,7 @@ node bin/issuetwin.mjs lodash bug.js</pre>
       <span class="help" id="updateLineHelp">Call the package m. For example m('1h') === 3600000</span>
       <div><button type="button" class="quiet" id="updateAdd">Add a line</button></div>
     </form>
-    <div class="bar"><p class="need" role="alert" id="updateNeed"></p><button class="main" type="submit" form="updateForm" id="updateGo">Check the update</button></div>
+    <div class="bar"><p class="need" role="alert" id="updateNeed"></p><button class="main" type="submit" disabled form="updateForm" id="updateGo">Check the update</button></div>
     <div class="shelf">
       <div class="results">
         <p class="say" role="status" id="updateSay"></p>
@@ -132,7 +160,7 @@ node bin/issuetwin.mjs lodash bug.js</pre>
       <p class="help">We also look for known bugs. Our list is small. <span id="projectList"></span></p>
       <a class="by" id="projectByHand" href="#see=update">Check one package with a line of your own</a>
     </form>
-    <div class="bar"><p class="need" role="alert" id="projectNeed"></p><button class="main" type="submit" form="projectForm" id="projectGo">Check my packages</button></div>
+    <div class="bar"><p class="need" role="alert" id="projectNeed"></p><button class="main" type="submit" disabled form="projectForm" id="projectGo">Check my packages</button></div>
     <div class="shelf">
       <div class="results">
         <p class="say" role="status" id="projectSay"></p>

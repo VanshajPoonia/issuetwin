@@ -93,6 +93,8 @@ export function reveal(node) {
 export function mainButton(form, button, say, run, named = () => undefined) {
   const first = button.textContent, section = button.closest('section'), idle = () => named() ?? first
   let active = null, since = 0, held = 0, current = Promise.resolve()
+  // Grey until now, because a press before this line would do nothing.
+  button.disabled = false
   async function go(mine) {
     let label
     try {

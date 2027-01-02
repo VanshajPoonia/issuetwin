@@ -65,6 +65,7 @@ button:hover { background: var(--glass) }
 button:active { transform: translateY(1px) }
 button.main { width: 100%; min-height: 54px; background: var(--bug); font-size: 18px; font-weight: 700 }
 button.main:hover { background: color-mix(in srgb, var(--paper) 22%, var(--bug)) }
+button.main:disabled { background: var(--field); cursor: default; transform: none }
 button.quiet, .after button + button { padding-inline: 0; background: transparent; color: inherit; text-align: left; text-decoration: underline 2px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 4px }
 button.quiet:hover, .after button + button:hover { text-decoration-color: currentColor }
 .examples { display: flex; flex-direction: column }
