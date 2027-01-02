@@ -123,8 +123,8 @@ export default async function ({ browser, check }) {
     const wait = new Promise(done => { let1 = done })
     const { context, page, asked } = await setup({ issues: { 91: { wait }, 92: { issue: { body: fenced("import { check } from 'zod'\ncheck(92)") } } } })
     await paste(page, LINK)
-    await page.click('#lifeGo')
-    await page.click('#lifeGo')
+    // Both in one moment, because a busy computer can hold the second press back until it means stop.
+    await page.locator('#lifeGo').evaluate(button => { button.click(); button.click() })
     await page.waitForTimeout(300)
     assert.deepEqual([asked.length, await text(page, '#lifeGo')], [1, 'Stop'], 'a double press reads once')
     await paste(page, issueAt(92))

@@ -26,20 +26,18 @@ Then open http://127.0.0.1:8940/. There is nothing to install and nothing to bui
 
 The same engine and the same closed box, in the Chrome that is already on your computer. No release is ever installed or run in Node.
 
-It is not on npm. It needs Node 20 or newer and Chrome.
+It needs Node 20 or newer and Chrome.
 
 ```
-git clone https://github.com/VanshajPoonia/issuetwin
-cd issuetwin
-node bin/issuetwin.mjs lodash bug.js
+npx issuetwin lodash bug.js
 ```
 
 `bug.js` holds the code you would paste on the page. Use `-` to read it from stdin.
 
 ```
-node bin/issuetwin.mjs lodash bug.js --releases all
-node bin/issuetwin.mjs lodash bug.js --from 4.16.6
-cat bug.js | node bin/issuetwin.mjs lodash - --json
+npx issuetwin lodash bug.js --releases all
+npx issuetwin lodash bug.js --from 4.16.6
+cat bug.js | npx issuetwin lodash - --json
 ```
 
 Without `--releases` it runs the newest major. `--from` runs every release from that one up to the newest. The link opens the whole major, so the page can tell a longer story. It prints the headline, one line for each answer and the link to the page. `--json` prints one object. Wrong arguments or a file we can't read give only a line on stderr. [llms.txt](llms.txt) shows its fields.

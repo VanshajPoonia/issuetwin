@@ -1,7 +1,6 @@
 {
   "name": "issuetwin",
   "version": "2.0.0",
-  "private": true,
   "description": "Find the npm release that broke your code, and the one that fixed it.",
   "homepage": "https://issuetwin.pages.dev",
   "repository": { "type": "git", "url": "git+https://github.com/VanshajPoonia/issuetwin.git" },

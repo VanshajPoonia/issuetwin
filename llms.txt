@@ -14,11 +14,9 @@ Keep the part after `#` under 6000 characters.
 
 ## Command
 
-It is not on npm. It needs Node 20 or newer and Chrome.
+It needs Node 20 or newer and Chrome.
 
-    git clone https://github.com/VanshajPoonia/issuetwin
-    cd issuetwin
-    node bin/issuetwin.mjs lodash bug.js --json
+    npx --yes issuetwin lodash bug.js --json
 
 The file holds JavaScript that uses the package. Use `-` to read stdin. `--releases all` or `--releases 4` picks releases. `--from 4.16.6` takes every release from that one.
 

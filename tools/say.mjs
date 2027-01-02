@@ -1,7 +1,7 @@
 // What the command and the Action say, and how a result is written out.
 import { fence } from '../js/words.js'
 
-export const FORM = 'node bin/issuetwin.mjs <package> <file or -> [--releases all|4] [--from 4.16.6] [--json]'
+export const FORM = 'npx issuetwin <package> <file or -> [--releases all|4] [--from 4.16.6] [--json]'
 export const USAGE = `Which release broke it? Runs your code on the releases of an npm package, in the closed box of the page.
 
 ${FORM}
