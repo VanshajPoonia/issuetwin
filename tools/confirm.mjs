@@ -13,12 +13,20 @@ async function measure({ pkg, line, want }) {
     const run = startRun({ pkg, rows, kind: 'line', code: line, want, onRow: (i, result) => Object.assign(rows[i], result), onCount: () => {} })
     return (await run.finished).end
   }
-  const rows = (await load(pkg)).rows.map(r => ({ v: r.v, state: r.gone ? 'none' : 'wait' }))
+  let found
+  try {
+    found = await load(pkg)
+  } catch (e) {
+    if (e.code === 'unknown' || e.code === 'noStable') return { off: true }
+    throw e
+  }
+  const rows = found.rows.map(r => ({ v: r.v, state: r.gone ? 'none' : 'wait' }))
+  const dates = Object.fromEntries(found.rows.filter(r => r.date).map(r => [r.v, r.date.replace(/\.\d+Z$/, 'Z')]))
   const end = await go(rows)
   const sample = ['bug', 'ok'].map(state => rows.find(r => r.state === state)).filter(Boolean)
   const again = sample.map(r => ({ v: r.v, state: 'wait' }))
   await go(again)
-  return { end, releases: Object.fromEntries(rows.map(r => [r.v, r.state])), agrees: again.every((r, i) => r.state === sample[i].state) }
+  return { end, releases: Object.fromEntries(rows.map(r => [r.v, r.state])), dates, agrees: again.every((r, i) => r.state === sample[i].state) }
 }
 
 function refusal(entry, { end, releases, agrees }) {
@@ -35,20 +43,27 @@ export async function confirm({ page, list = root('list.json'), out = root('chec
   const checkedOn = new Date().toLocaleDateString('en-CA'), checked = []
   let changed = 0
   for (const entry of JSON.parse(await readFile(list, 'utf8'))) {
-    const found = await page.evaluate(measure, entry)
+    const found = await page.evaluate(measure, entry), was = old.find(e => e.id === entry.id)
+    // A package can leave npm. Its page stays with what the last run showed for this same line.
+    if (found.off) {
+      if (!['pkg', 'line', 'want'].every(key => was?.[key] === entry[key])) { log(`${entry.id}: npm has no ${entry.pkg} and there is no old answer to keep. Nothing was written.`); return false }
+      log(`${entry.id}: npm has no ${entry.pkg} now. The old answers stay.`)
+      checked.push({ ...entry, checkedOn: was.checkedOn, releases: was.releases, dates: was.dates, offNpm: true })
+      continue
+    }
     const why = refusal(entry, found)
     if (why) { log(`${entry.id}: ${why}. Nothing was written.`); return false }
-    const before = old.find(e => e.id === entry.id)?.releases ?? {}
+    const before = was?.releases ?? {}
     for (const [v, state] of Object.entries(before)) {
       if (found.releases[v] !== state) { changed++; log(`${entry.id} ${v}: was ${state}, is ${found.releases[v] ?? 'missing'}`) }
     }
     const count = state => Object.values(found.releases).filter(s => s === state).length
     log(`${entry.id}: ${count('bug')} with the bug, ${count('ok')} healthy, ${count('none')} could not run`)
-    checked.push({ ...entry, checkedOn, releases: found.releases })
+    checked.push({ ...entry, checkedOn, releases: found.releases, dates: found.dates })
   }
   if (changed && !accept) { log(`${changed} old answers changed. Run again with --accept to keep the new ones.`); return false }
-  // Each release map stays on one line, so the file stays short as bugs are added.
-  const written = JSON.stringify(checked, null, 1).replace(/"releases": \{[^}]*\}/g, map => map.replace(/\n\s*/g, ' '))
+  // Each map by release stays on one line, so the file stays short as bugs are added.
+  const written = JSON.stringify(checked, null, 1).replace(/"(releases|dates)": \{[^}]*\}/g, map => map.replace(/\n\s*/g, ' '))
   await writeFile(`${out}.tmp`, `${written}\n`)
   await rename(`${out}.tmp`, out)
   log(`wrote ${checked.length} bugs, checked on ${checkedOn}`)
