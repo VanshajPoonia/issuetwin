@@ -95,21 +95,31 @@ function sentence({ story, rows, major }, newest, part) {
   return said.join(' ')
 }
 
-// Dates of one life. With two lives that are over, one range would read as the whole story, so none is said.
-function lived({ story, rows }) {
+// The first and last day of one life. With two lives that are over, one range would read as the whole story, so none is given.
+export function span({ story, rows }) {
   let start = null, end = null
   for (const e of story.events) if (e.kind === 'gone') end = e; else { start = e; end = null }
   if (!start || story.end === 'lastSeen' || (end && lives(story) > 1) || !rows[start.i].date || (end && !rows[end.i].date)) return null
   const from = rows[start.i].date
-  if (!end) return `Since ${day(from)}.`
-  const to = rows[end.i].date, range = `${day(from)} to ${day(to)}.`
+  if (!end) return { from }
   const trusted = end.sure && (start.sure || start.kind === 'first')
-  return trusted && !backwards(rows) ? `${range} It lived for ${age(from, to)}.` : range
+  return { from, to: rows[end.i].date, whole: trusted && !backwards(rows) }
 }
 
+export function lived(group) {
+  const found = span(group)
+  if (!found) return null
+  const { from, to, whole } = found
+  if (!to) return `Since ${day(from)}.`
+  const range = `${day(from)} to ${day(to)}.`
+  return whole ? `${range} It lived for ${age(from, to)}.` : range
+}
+
+const TWICE = 'It failed more than once. The cause can be a different one each time.'
 export const NOTE = {
   by: 'The release before it could not run, so the exact one is not known.',
-  again: 'It failed more than once. The cause can be a different one each time. The answers below tell you more.',
+  twice: TWICE,
+  again: `${TWICE} The answers below tell you more.`,
   order: 'Some releases came out in another order than their numbers.',
   left: n => n === 1 ? '1 test release was left out.' : `${n} test releases were left out.`,
   random: `${RANDOM} Take out the current date or the random part and run it again.`,
@@ -117,6 +127,9 @@ export const NOTE = {
   threw: 'Some releases threw an error, so we don\'t know about them.',
   bare: 'The code says true or false. We count false as the bug.'
 }
+
+// The key under the jars. The front page holds the same sentences.
+export const KEY = "A beetle means the bug is there. An empty jar is healthy. A dashed jar could not run, so we don't know."
 
 export const checked = (total, major, seconds) => `${plural(total, 'release')}${major === null ? '' : ` of ${major}.x`} checked in ${seconds} seconds.`
 
@@ -377,7 +390,25 @@ export const PROJECT = {
   noList: 'We could not load our list. Reload the page.',
   report: 'The report',
   here: 'Run it here',
-  checkedOn: date => `Checked on ${day(date)}`
+  checkedOn: date => `Checked on ${day(date)}`,
+  holds: bugs => {
+    const names = [...new Set(bugs.map(b => b.pkg))]
+    const said = names.length > 3 ? `${names.length} packages` : [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and ')
+    return `It holds ${plural(bugs.length, 'bug')} in ${said}.`
+  }
+}
+
+// The pages of known bugs, written by tools/pages.mjs.
+export const BUGS = {
+  title: 'Known bugs',
+  lead: 'Our list is small. We ran each bug on the releases of its package. The longest life comes first.',
+  count: n => plural(n, 'known bug'),
+  line: 'The line we ran',
+  m: pkg => `The package ${pkg} is there as m.`,
+  run: 'Run it yourself',
+  listed: (from, fixed) => `Our line passes from ${from}, but the report still lists releases before ${fixed}. Read it.`,
+  only: 'This is what one line showed. It says nothing about other bugs.',
+  off: pkg => `${pkg} is no longer on npm, so it can't be run here now.`
 }
 
 // Which of our known bugs are in the packages found. Nothing is said about the ones we don't find.

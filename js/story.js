@@ -18,6 +18,17 @@ export function doubtful(groups) {
   return [...picked]
 }
 
+// Where a row of jars folds: of more than 8 equal ones the middle goes away. Gives [from, to, folded].
+export function folded(kinds) {
+  const parts = []
+  for (let i = 0, end; i < kinds.length; i = end) {
+    for (end = i; end < kinds.length && kinds[end] === kinds[i];) end++
+    if (end - i > 8) parts.push([i, i + 3, false], [i + 3, end - 3, true], [end - 3, end, false])
+    else parts.push([i, end, false])
+  }
+  return parts
+}
+
 // rows: [{ state: 'ok' | 'bug' | 'none' | 'wait' }] of one major version, oldest first
 export function life(rows) {
   const events = []

@@ -1,7 +1,7 @@
 // Small page pieces the three sections share. Text only ever goes in as text.
 import { startRun } from './engine.js'
 import { write } from './link.js'
-import { answer } from './story.js'
+import { answer, folded } from './story.js'
 import { draw } from './picture.js'
 import { AFTER, AGAIN, BUTTON, REASON, jarText, couldNot, fold, issueText, runOn } from './words.js'
 
@@ -37,16 +37,13 @@ export const jarList = items => el('ol', { className: 'jars' }, ...items)
 
 // A long row of equal jars folds into one step. Pressing it shows them all.
 export function shelf(jars, kinds) {
-  const shown = []
-  for (let i = 0, end; i < jars.length; i = end) {
-    for (end = i; end < jars.length && kinds[end] === kinds[i];) end++
-    const row = jars.slice(i, end), middle = row.length > 8 ? row.slice(3, -3) : []
-    if (!middle.length) { shown.push(...row); continue }
-    const more = el('button', { type: 'button', ariaLabel: fold(middle.length, middle[0].title, middle.at(-1).title) }, `+${middle.length}`), li = el('li', { className: 'fold' }, more)
-    more.onclick = () => { li.replaceWith(...middle); middle[0].tabIndex = -1; middle[0].focus() }
-    shown.push(...row.slice(0, 3), li, ...row.slice(-3))
-  }
-  return jarList(shown)
+  return jarList(folded(kinds).flatMap(([from, to, hidden]) => {
+    const row = jars.slice(from, to)
+    if (!hidden) return row
+    const more = el('button', { type: 'button', ariaLabel: fold(row.length, row[0].title, row.at(-1).title) }, `+${row.length}`), li = el('li', { className: 'fold' }, more)
+    more.onclick = () => { li.replaceWith(...row); row[0].tabIndex = -1; row[0].focus() }
+    return [li]
+  }))
 }
 
 // Lays nodes out without taking out the ones already in place, so no beetle drops twice.

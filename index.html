@@ -27,6 +27,7 @@
   <nav>
     <a href="#see=life" data-see="life">Find the release</a>
     <a href="#see=project" data-see="project">My project</a>
+    <a href="bugs/">Known bugs</a>
   </nav>
 </header>
 <main>
@@ -128,7 +129,7 @@ node bin/issuetwin.mjs lodash bug.js</pre>
       </div>
       <p class="help" id="projectSee">npm and jsDelivr see which packages you ask for.</p>
       <div class="asking" id="projectAsk"></div>
-      <p class="help">We also look for known bugs. Our list is small. It holds 3 bugs in lodash, minimist and dayjs.</p>
+      <p class="help">We also look for known bugs. Our list is small. <span id="projectList"></span></p>
       <a class="by" id="projectByHand" href="#see=update">Check one package with a line of your own</a>
     </form>
     <div class="bar"><p class="need" role="alert" id="projectNeed"></p><button class="main" type="submit" form="projectForm" id="projectGo">Check my packages</button></div>

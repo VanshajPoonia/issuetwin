@@ -2,7 +2,7 @@
 import { shown as bugList } from './project.js'
 import { EXAMPLE } from './update.js'
 import { compare, parse } from './versions.js'
-import { SAMPLE, PROJECT, lifeWords, updateWords } from './words.js'
+import { SAMPLE, PROJECT, KEY, lifeWords, updateWords } from './words.js'
 import { el, jar, jarList } from './ui.js'
 
 const put = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes)
@@ -11,7 +11,7 @@ const label = text => el('h2', {}, text)
 function life(bug) {
   const rows = Object.keys(bug.releases).filter(v => parse(v).nums[0] === 4).sort(compare).map(v => ({ v, state: bug.releases[v] }))
   const { headline } = lifeWords({ groups: [{ major: 4, rows }], newest: 4, left: 0, want: bug.want, seconds: 0 })
-  put('lifeSample', label(SAMPLE.life), el('p', { className: 'told' }, headline), el('p', { className: 'key' }, document.getElementById('lifeKey').textContent), jarList(rows.map(jar)), el('p', { className: 'key' }, PROJECT.checkedOn(bug.checkedOn)))
+  put('lifeSample', label(SAMPLE.life), el('p', { className: 'told' }, headline), el('p', { className: 'key' }, KEY), jarList(rows.map(jar)), el('p', { className: 'key' }, PROJECT.checkedOn(bug.checkedOn)))
 }
 
 // tests/browser/live.mjs runs this very update, so the two jars stay true.
@@ -26,6 +26,7 @@ function project(bugs) {
     const states = Object.values(bug.releases)
     return el('li', {}, el('strong', {}, bug.title), el('p', {}, bug.pkg), el('p', {}, SAMPLE.seen(states.filter(s => s === 'bug').length, states.filter(s => s !== 'none').length)))
   }
+  put('projectList', PROJECT.holds(bugs))
   put('projectSample', label(SAMPLE.project(bugs.length)), el('ul', { className: 'cards' }, ...bugs.map(item)))
 }
 

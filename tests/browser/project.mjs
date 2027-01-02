@@ -237,7 +237,7 @@ export default async function ({ browser, check }) {
     await page.waitForSelector('#update h1', { state: 'visible' })
     assert.deepEqual([await page.inputValue('#updatePkg'), await page.inputValue('#updateFrom'), await page.inputValue('#updateTo')], ['zod', '3.22.4', '4.1.5'])
     const current = () => page.locator('nav a[aria-current="page"]').allTextContents()
-    assert.deepEqual([await page.locator('nav a').allTextContents(), await current()], [['Find the release', 'My project'], ['My project']])
+    assert.deepEqual([await page.locator('nav a').allTextContents(), await current()], [['Find the release', 'My project', 'Known bugs'], ['My project']])
     await page.click('#update .back')
     await page.waitForSelector('#project h1', { state: 'visible' })
     assert.equal((await rows()).length, 1)

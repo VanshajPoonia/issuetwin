@@ -1,0 +1,51 @@
+/* The pages of known bugs. They load site.css first. */
+.top > a { display: flex; align-items: center; min-height: 44px }
+.pkg { color: var(--glass); font-weight: 600; font-size: 15px; overflow-wrap: anywhere }
+#bug > .pkg { margin: 28px 0 -30px }
+#bug > h1, .list { overflow-wrap: anywhere }
+.story, .about { display: flex; flex-direction: column; align-items: flex-start; gap: 10px }
+.story { margin-bottom: 28px }
+.sheet { display: flex; flex-direction: column; gap: 8px; padding: var(--pad); background: var(--paper); color: var(--ground); border-radius: var(--round) var(--round) 0 0 }
+.sheet h2 { font-size: 15px; font-weight: 600 }
+.sheet pre { background: var(--field); scrollbar-color: var(--ground) var(--field) }
+.sheet :focus-visible { outline-color: var(--ground) }
+.bar .go { width: 100% }
+.about { margin-top: 24px; font-size: 15px }
+.about a { display: inline-flex; align-items: center; min-height: 44px }
+#bug .shelf { display: flex; flex-direction: column; gap: 14px }
+#bug .line { font-weight: 700 }
+#bug .line:not(:first-child) { margin-top: 18px }
+
+/* A fold opens without any script, on a row of its own. */
+.fold summary { list-style: none; display: block; min-width: 44px; margin-top: 8px; line-height: 48px; color: var(--glass); font: 700 16px/48px var(--mono) }
+.fold summary::-webkit-details-marker { display: none }
+.jars .fold:has(details[open]) { grid-column: 1 / -1; display: block; justify-items: stretch; background: none }
+
+/* One thin rule between the bugs. The title opens its page and so does the rest of the row. */
+#bugs { display: block }
+.list > li { position: relative; display: grid; gap: 8px; align-content: start }
+.list h2 { font-size: 22px; line-height: 1.25; text-wrap: balance }
+.list h2 a { display: inline-flex; align-items: flex-start; min-height: 44px; color: var(--paper); text-decoration-color: var(--glass) }
+.list h2 a::after { content: ""; position: absolute; inset: 0 }
+.list h2 a:focus-visible { outline: 0 }
+.list > li:has(a:focus-visible) { outline: 3px solid var(--glass); outline-offset: 3px }
+.list .told { font-size: 20px; margin-bottom: 4px }
+
+@media (min-width: 1000px) {
+  #bug { grid-template-rows: repeat(6, auto) 1fr }
+  #bug > .pkg, #bug > h1, #bug > .story { grid-column: 1 / -1 }
+  #bug > .pkg { grid-row: 1 }
+  #bug > h1 { grid-row: 2 }
+  #bug > .story { grid-row: 3 }
+  #bug > .sheet { grid-area: 4 / 1 }
+  #bug > .bar { grid-area: 5 / 1 }
+  #bug > .about { grid-area: 6 / 1; align-self: start }
+  #bug > .shelf { grid-area: 4 / 2 / span 4; align-content: start; justify-content: flex-start }
+  .list > li { grid-template-columns: 460px minmax(0, 1fr); column-gap: 64px }
+}
+
+@media (max-width: 720px) {
+  #bug > .pkg { margin: 20px 0 -16px }
+  .sheet { margin-inline: -16px; border-radius: 0 }
+  .list h2 { font-size: 20px }
+}

@@ -11,7 +11,7 @@ Which release broke it? Paste code that uses an npm package. It runs on the rele
 - **Start from the issue.** Paste the link of a public GitHub issue. One press reads its code. You read it and a second press runs it. Change `github.com` in the address of an issue to `issuetwin.pages.dev` and it opens here. There is a bookmark to drag and a button for a README. Code that says true or false can also give a test file.
 - **Find the release.** Paste your code or a whole issue. See every different answer and say which one is the bug. Then you know since when it is there and if it is gone.
 - **File it.** If the bug is alive in the newest release you get a filled issue for the right repo. You read it and send it yourself. If the bug is gone you get the install command.
-- **My project.** Paste a lockfile or `package.json`. We load both releases of each package you depend on, 60 at most, and list the names that are gone. Paste a file of your code to see which of them your import lines ask for. We also compare it with our list of 3 bugs.
+- **My project.** Paste a lockfile or `package.json`. We load both releases of each package you depend on, 60 at most, and list the names that are gone. Paste a file of your code to see which of them your import lines ask for. We also compare it with our list of [known bugs](https://issuetwin.pages.dev/bugs/).
 - **One package by hand.** Write what must stay true. See if the new version breaks it.
 
 ## Run it
@@ -97,13 +97,17 @@ Only run code you have read.
 - A package can bring other packages along. Those are always the newest fitting ones.
 - Only tried in Chrome. Safari and Firefox are not tried. A real phone with little memory is not tried either.
 
+## Known bugs
+
+Each checked bug has its own page under `/bugs/`. It is plain HTML without any script, written by `tools/pages.mjs`. `npm start` shows the pages too.
+
 ## Add a bug
 
-1. Add one object to `bugs/list.json`.
+1. Add one object to `bugs/list.json`. Its `id` becomes the address of its page, so use only small letters, digits and `-`.
 2. Run `npm run confirm`.
 3. Commit both files.
 
-Run it again before every publish. If an old release changed its answer the command stops. `npm run confirm -- --accept` keeps the new answers.
+Run it again before every publish. If an old release changed its answer the command stops. `npm run confirm -- --accept` keeps the new answers. A package that left npm keeps the answers of the last run and its page says so.
 
 ## Tests
 
@@ -119,7 +123,7 @@ Only the `live`, `ui` and `command` parts talk to npm and jsDelivr.
 
 ## Before publishing
 
-`npm run site` puts the files for the web in `site/`. The host has to send what `_headers` says. Cloudflare Pages reads that file by itself.
+`npm run site` puts the files for the web in `site/` and writes a page for each bug in `bugs/checked.json`, with `sitemap.xml` and `robots.txt`. The host has to send what `_headers` says. Cloudflare Pages reads that file by itself.
 
 ## Licence
 
