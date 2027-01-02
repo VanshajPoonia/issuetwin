@@ -34,7 +34,8 @@ export default async function ({ browser, check }) {
   await check('My project lists the bugs we know until there is a result', async () => {
     const { context, page } = await setup('#see=project')
     await page.waitForSelector('#projectSample li')
-    assert.equal(await text(page, '#projectSample li >> nth=0'), 'A key named __proto__ changes every objectlodashSeen in 46 of the 54 releases that could run')
+    assert.equal(await text(page, '#projectSample li >> nth=0'), 'One hour counts as 1 month and 28 daysdate-fnsSeen in 2 of the 49 releases that could run')
+    assert.deepEqual([await page.locator('#projectSample li').count(), await page.locator('#projectSample a').getAttribute('href')], [5, 'bugs/'])
     await page.fill('#projectText', '{"dependencies":{"lodash":"4.17.15"}}')
     await page.click('#projectGo')
     await page.waitForSelector('#projectRows > li')

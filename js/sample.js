@@ -27,7 +27,7 @@ function project(bugs) {
     return el('li', {}, el('strong', {}, bug.title), el('p', {}, bug.pkg), el('p', {}, SAMPLE.seen(states.filter(s => s === 'bug').length, states.filter(s => s !== 'none').length)))
   }
   put('projectList', PROJECT.holds(bugs))
-  put('projectSample', label(SAMPLE.project(bugs.length)), el('ul', { className: 'cards' }, ...bugs.slice(0, 5).map(item)), el('a', { href: 'bugs/' }, SAMPLE.all))
+  put('projectSample', label(SAMPLE.project(bugs.length)), el('ul', { className: 'cards' }, ...bugs.slice(0, 5).map(item)), el('a', { className: 'by', href: 'bugs/' }, SAMPLE.all))
 }
 
 export async function showSamples() {
