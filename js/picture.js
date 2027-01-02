@@ -60,6 +60,13 @@ function jar(ctx, { state, letter }, x, y, beetle) {
   ctx.setLineDash([])
 }
 
+// A picture holds 60 jars. With more it starts a little before the first bug, or before the first other answer.
+export function inView(jars, most = 60) {
+  const bug = jars.findIndex(j => j.state === 'bug'), at = bug >= 0 ? bug : jars.findIndex(j => j.letter !== jars[0].letter)
+  const from = Math.max(0, Math.min(at - 10, jars.length - most))
+  return jars.slice(from, from + most)
+}
+
 export async function draw({ headline: said, pkg, code, jars }) {
   await Promise.all(['700 64px Onest', '600 28px Onest'].map(font => document.fonts.load(font)))
   const [word, beetle] = await Promise.all(['img/word.webp', 'img/beetle.webp'].map(image))
@@ -80,7 +87,7 @@ export async function draw({ headline: said, pkg, code, jars }) {
   ctx.save()
   ctx.translate(EDGE, 405)
   ctx.scale(big, big)
-  jars.slice(0, 60).forEach((j, i) => jar(ctx, j, (i % 30) * 37, Math.floor(i / 30) * 54, beetle))
+  inView(jars).forEach((j, i) => jar(ctx, j, (i % 30) * 37, Math.floor(i / 30) * 54, beetle))
   ctx.restore()
   if (jars.length > 60) {
     ctx.font = '600 24px Onest'

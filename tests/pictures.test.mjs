@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { inView } from '../js/picture.js'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { pictures } from '../tools/pages.mjs'
@@ -27,4 +28,13 @@ test('changed data asks for a new picture', () => {
 
 test('every checked bug has the dates of its releases', () => {
   for (const bug of checked) assert.ok(Object.keys(bug.dates ?? {}).length, `${bug.id}. ${REDO}`)
+})
+
+test('a picture shows the jars around the bug and never more than 60', () => {
+  const jars = (n, bug) => Array.from({ length: n }, (_, i) => ({ state: i === bug ? 'bug' : 'ok', letter: '', i }))
+  const seen = (n, bug) => { const got = inView(jars(n, bug)); return [got[0].i, got.length, got.some(j => j.state === 'bug')] }
+  assert.deepEqual([seen(20, 3), seen(130, 2), seen(130, 100), seen(130, 129), seen(130, 65)], [[0, 20, true], [0, 60, true], [70, 60, true], [70, 60, true], [55, 60, true]])
+  const letters = Array.from({ length: 100 }, (_, i) => ({ state: 'ran', letter: i < 80 ? 'A' : 'B', i }))
+  assert.equal(inView(letters)[0].i, 40)
+  assert.equal(inView(letters.map(j => ({ ...j, letter: 'A' })))[0].i, 0)
 })
